@@ -1,3 +1,5 @@
+> ARQUIVO HISTORICO - NAO USAR COMO ESCOPO DO PILOTO. O escopo vigente esta em `docs/PILOTO_DOCUMENTAL_CONTROLADO.md` e `docs/PILOT_RUNBOOK.md`. Funcionalidades de diagnostico, hipotese, prescricao, triagem, classificacao de risco, red flags, conduta, exame e encaminhamento estao proibidas no piloto documental controlado.
+
 # Briefing analitico para ChatGPT - Anamnese IA Pro
 
 Documento preparado em 2026-05-02 para dar contexto completo a outro ChatGPT sobre o que ja foi implementado no projeto Anamnese IA Pro, incluindo produto, arquitetura, prompts, fluxos clinicos, seguranca, piloto medico e pontos pendentes.

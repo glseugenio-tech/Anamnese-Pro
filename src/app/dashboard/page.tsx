@@ -1,6 +1,5 @@
 import Link from "next/link";
 import {
-  AlertTriangle,
   CheckCircle2,
   Clock3,
   FileText,
@@ -22,7 +21,6 @@ import {
   type ClinicalSpecialtyId
 } from "@/lib/clinical-templates";
 import { applyTranscriptRetention, decryptConsultation } from "@/lib/consultations";
-import { decryptText } from "@/lib/encryption";
 import { requirePilotOnboarding } from "@/lib/pilot";
 import { requireDoctorSession } from "@/lib/session";
 import { prisma } from "@/lib/prisma";
@@ -119,35 +117,6 @@ function isDashboardStatusFilter(value: string): value is DashboardStatusFilter 
   );
 }
 
-function parseEncryptedJson<T>(value: string | null | undefined, fallback: T): T {
-  const decrypted = decryptText(value);
-
-  if (!decrypted) return fallback;
-
-  try {
-    return JSON.parse(decrypted) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function hasCriticalGaps(gaps: string | null | undefined) {
-  const parsed = parseEncryptedJson<{ lacunas?: Array<{ prioridade?: string }> }>(gaps, {
-    lacunas: []
-  });
-
-  return parsed.lacunas?.some((gap) => gap.prioridade === "alta") ?? false;
-}
-
-function hasRedFlags(entities: string | null | undefined) {
-  const parsed = parseEncryptedJson<{ red_flags?: Array<{ missing?: boolean; value?: string }> }>(
-    entities,
-    { red_flags: [] }
-  );
-
-  return parsed.red_flags?.some((flag) => !flag.missing && flag.value !== "nao informado") ?? false;
-}
-
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const session = await requireDoctorSession();
   await requirePilotOnboarding(session);
@@ -197,8 +166,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     reviewedThisMonth,
     exportedThisMonth,
     pendingReview,
-    recordingAverage,
-    monthlyPipelines
+    recordingAverage
   ] = await Promise.all([
     prisma.consultation.findMany({
       where,
@@ -210,12 +178,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         },
         patientConsent: {
           select: { acceptedAt: true }
-        },
-        clinicalPipelineRun: {
-          select: {
-            clinicalEntities: true,
-            gaps: true
-          }
         }
       }
     }),
@@ -245,16 +207,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         ...monthlyWhere,
         recordingDurationSeconds: { gt: 0 }
       }
-    }),
-    prisma.consultation.findMany({
-      where: monthlyWhere,
-      select: {
-        clinicalPipelineRun: {
-          select: {
-            gaps: true
-          }
-        }
-      }
     })
   ]);
 
@@ -273,7 +225,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       status: consultation.status,
       duration: formatDuration(consultation.recordingDurationSeconds),
       updatedAt: dateFormatter.format(consultation.updatedAt),
-      hasRedFlags: hasRedFlags(consultation.clinicalPipelineRun?.clinicalEntities),
+      hasRedFlags: false,
       pendingReview: ["TRANSCRIBED", "NOTE_GENERATED"].includes(consultation.status)
     };
 
@@ -286,9 +238,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     : decryptedConsultations;
   const averageRecordingSeconds = Math.round(recordingAverage._avg.recordingDurationSeconds ?? 0);
   const estimatedSavedMinutes = reviewedThisMonth * 8;
-  const criticalGapCount = monthlyPipelines.filter((consultation) =>
-    hasCriticalGaps(consultation.clinicalPipelineRun?.gaps)
-  ).length;
 
   return (
     <main className="app-page">
@@ -299,8 +248,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <p className="eyebrow">Painel clínico</p>
           <h1>Dashboard médico</h1>
           <p className="muted">
-            Visão operacional das consultas, notas geradas, revisões pendentes e lacunas
-            clínicas relevantes.
+            Visao operacional das consultas, registros salvos, revisoes pendentes e auditoria.
           </p>
         </div>
         <div className="dashboard-hero-actions">
@@ -338,11 +286,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           label="tempo estimado economizado"
           value={`${estimatedSavedMinutes} min`}
           helper="8 min por nota revisada/exportada"
-        />
-        <MetricsCard
-          icon={<AlertTriangle aria-hidden size={20} />}
-          label="consultas com lacunas críticas"
-          value={criticalGapCount}
         />
         <MetricsCard
           icon={<FileText aria-hidden size={20} />}

@@ -9,7 +9,6 @@ import {
   type ClinicalSpecialtyId
 } from "@/lib/clinical-templates";
 import { decryptConsultation } from "@/lib/consultations";
-import { decryptText } from "@/lib/encryption";
 import { requirePilotOnboarding } from "@/lib/pilot";
 import { prisma } from "@/lib/prisma";
 import { requireDoctorSession } from "@/lib/session";
@@ -95,27 +94,6 @@ function formatDuration(seconds: number) {
   return `${minutes}min ${remainingSeconds}s`;
 }
 
-function parseEncryptedJson<T>(value: string | null | undefined, fallback: T): T {
-  const decrypted = decryptText(value);
-
-  if (!decrypted) return fallback;
-
-  try {
-    return JSON.parse(decrypted) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-function hasRedFlags(entities: string | null | undefined) {
-  const parsed = parseEncryptedJson<{ red_flags?: Array<{ missing?: boolean; value?: string }> }>(
-    entities,
-    { red_flags: [] }
-  );
-
-  return parsed.red_flags?.some((flag) => !flag.missing && flag.value !== "nao informado") ?? false;
-}
-
 export default async function ConsultationsPage({ searchParams }: ConsultationsPageProps) {
   const session = await requireDoctorSession();
   await requirePilotOnboarding(session);
@@ -126,7 +104,6 @@ export default async function ConsultationsPage({ searchParams }: ConsultationsP
   const dateTo = getParam(params, "dateTo");
   const specialtyParam = getParam(params, "specialty");
   const statusParam = getParam(params, "status");
-  const redFlagsOnly = getParam(params, "redFlags") === "true";
   const pendingOnly = getParam(params, "pendingReview") === "true";
   const selectedSpecialty = isClinicalSpecialtyId(specialtyParam) ? specialtyParam : "";
   const selectedStatus: StatusFilter = isStatusFilter(statusParam) ? statusParam : "";
@@ -156,11 +133,6 @@ export default async function ConsultationsPage({ searchParams }: ConsultationsP
       },
       patientConsent: {
         select: { acceptedAt: true }
-      },
-      clinicalPipelineRun: {
-        select: {
-          clinicalEntities: true
-        }
       }
     }
   });
@@ -180,7 +152,7 @@ export default async function ConsultationsPage({ searchParams }: ConsultationsP
       status: consultation.status,
       duration: formatDuration(consultation.recordingDurationSeconds),
       updatedAt: dateFormatter.format(consultation.updatedAt),
-      hasRedFlags: hasRedFlags(consultation.clinicalPipelineRun?.clinicalEntities),
+      hasRedFlags: false,
       pendingReview: ["TRANSCRIBED", "NOTE_GENERATED"].includes(consultation.status)
     };
   });
@@ -189,11 +161,6 @@ export default async function ConsultationsPage({ searchParams }: ConsultationsP
     if (normalizedQuery && !normalizeText(row.patientName || "").includes(normalizedQuery)) {
       return false;
     }
-
-    if (redFlagsOnly && !row.hasRedFlags) {
-      return false;
-    }
-
     return true;
   });
 
@@ -206,8 +173,7 @@ export default async function ConsultationsPage({ searchParams }: ConsultationsP
           <p className="eyebrow">Consultas</p>
           <h1>Lista de consultas</h1>
           <p className="muted">
-            Busque por paciente, filtre por status clínico e priorize casos com revisão obrigatória ou
-            revisão pendente.
+            Busque por paciente, filtre por status e acompanhe revisoes pendentes.
           </p>
         </div>
         <div className="dashboard-hero-actions">
@@ -268,10 +234,6 @@ export default async function ConsultationsPage({ searchParams }: ConsultationsP
               <option value="REVIEWED">Revisada</option>
               <option value="EXPORTED">Exportada</option>
             </select>
-          </label>
-          <label className="checkbox-line filter-checkbox">
-            <input name="redFlags" type="checkbox" value="true" defaultChecked={redFlagsOnly} />
-            <span>Com revisão obrigatória</span>
           </label>
           <label className="checkbox-line filter-checkbox">
             <input

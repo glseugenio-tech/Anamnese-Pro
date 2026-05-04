@@ -1,16 +1,11 @@
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { AuditTimeline } from "@/components/AuditTimeline";
-import { ConsultationWorkspace } from "@/components/ConsultationWorkspace";
-import { MissingDataChecklist } from "@/components/MissingDataChecklist";
 import { PatientSummaryCard } from "@/components/PatientSummaryCard";
 import { PilotFeedbackForm } from "@/components/PilotFeedbackForm";
-import { RedFlagAlert } from "@/components/RedFlagAlert";
 import { StructuredDataPanel } from "@/components/structured/StructuredDataPanel";
 import { scopedConsultationWhere } from "@/lib/authorization";
-import { clinicalTemplates, type ClinicalSpecialtyId } from "@/lib/clinical-templates";
 import { decryptConsultation } from "@/lib/consultations";
-import { decryptText } from "@/lib/encryption";
 import { isPilotMode, requirePilotOnboarding } from "@/lib/pilot";
 import { prisma } from "@/lib/prisma";
 import { requireDoctorSession } from "@/lib/session";
@@ -35,30 +30,30 @@ const auditActionLabels: Record<string, string> = {
   CONSENT_RECORDED: "Consentimento registrado",
   CONSENT_ACCEPTED: "Consentimento aceito",
   CONSENT_DECLINED: "Consentimento recusado",
-  RECORDING_STARTED: "Início da gravação",
-  RECORDING_FINISHED: "Fim da gravação",
-  AUDIO_UPLOADED: "Upload de áudio",
-  AUDIO_DELETED: "Áudio excluído",
-  TRANSCRIPTION_GENERATED: "Transcrição gerada",
-  NOTE_GENERATED: "Nota gerada",
-  NOTE_EDITED: "Nota editada",
-  NOTE_REVIEWED: "Nota revisada",
-  CONSULTATION_EXPORTED: "Exportação",
-  CONSULTATION_SOFT_DELETED: "Exclusão lógica",
-  CONSULTATION_HARD_DELETED: "Exclusão permanente",
+  RECORDING_STARTED: "Inicio da gravacao",
+  RECORDING_FINISHED: "Fim da gravacao",
+  AUDIO_UPLOADED: "Upload de audio",
+  AUDIO_DELETED: "Audio excluido",
+  TRANSCRIPTION_GENERATED: "Transcricao gerada",
+  NOTE_GENERATED: "Registro gerado",
+  NOTE_EDITED: "Registro editado",
+  NOTE_REVIEWED: "Registro revisado",
+  CONSULTATION_EXPORTED: "Exportacao",
+  CONSULTATION_SOFT_DELETED: "Exclusao logica",
+  CONSULTATION_HARD_DELETED: "Exclusao permanente",
   BILLING_CHECKOUT_STARTED: "Checkout iniciado",
-  BILLING_CHECKOUT_COMPLETED: "Checkout concluído",
-  BILLING_PORTAL_OPENED: "Portal de cobrança",
+  BILLING_CHECKOUT_COMPLETED: "Checkout concluido",
+  BILLING_PORTAL_OPENED: "Portal de cobranca",
   BILLING_SUBSCRIPTION_CREATED: "Assinatura criada",
   BILLING_SUBSCRIPTION_UPDATED: "Assinatura atualizada",
   BILLING_SUBSCRIPTION_DELETED: "Assinatura cancelada",
   BILLING_PAYMENT_FAILED: "Pagamento falhou",
   BILLING_PAYMENT_PAID: "Pagamento confirmado",
-  BILLING_USAGE_LIMIT_BLOCKED: "Limite de uso bloqueou ação",
+  BILLING_USAGE_LIMIT_BLOCKED: "Limite de uso bloqueou acao",
   BILLING_USAGE_RECORDED: "Uso registrado",
-  EXPORT_TXT: "Exportação TXT",
-  EXPORT_PDF: "Exportação PDF",
-  EXPORT_JSON: "Exportação JSON",
+  EXPORT_TXT: "Exportacao TXT",
+  EXPORT_PDF: "Exportacao PDF",
+  EXPORT_JSON: "Exportacao JSON",
   EXPORT_COPY_TEXT: "Texto estruturado copiado",
   ESUS_PREVIEW_GENERATED: "Preview e-SUS",
   FHIR_PREVIEW_GENERATED: "Preview FHIR",
@@ -66,23 +61,11 @@ const auditActionLabels: Record<string, string> = {
   STRUCTURED_DATA_REGENERATED: "Dados estruturados regerados",
   STRUCTURED_DATA_EDITED: "Dados estruturados editados",
   STRUCTURED_DATA_REVIEWED: "Dados estruturados revisados",
-  COPY_TO_CLIPBOARD: "Cópia para área de transferência",
+  COPY_TO_CLIPBOARD: "Copia para area de transferencia",
   PILOT_ONBOARDING_COMPLETED: "Onboarding do piloto",
   PILOT_FEEDBACK_SUBMITTED: "Feedback do piloto",
   PILOT_REPORT_GENERATED: "Relatorio do piloto"
 };
-
-function parseEncryptedJson<T>(value: string | null | undefined, fallback: T): T {
-  const decrypted = decryptText(value);
-
-  if (!decrypted) return fallback;
-
-  try {
-    return JSON.parse(decrypted) as T;
-  } catch {
-    return fallback;
-  }
-}
 
 function formatDuration(seconds: number) {
   if (!seconds) return "0 min";
@@ -121,8 +104,7 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
         select: {
           acceptedAt: true
         }
-      },
-      clinicalPipelineRun: true
+      }
     }
   });
 
@@ -158,51 +140,18 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
   ]);
 
   const decrypted = decryptConsultation(consultation);
-  const specialtyLabel =
-    clinicalTemplates[decrypted.specialty as ClinicalSpecialtyId]?.label ?? "Clínica médica";
-  const pipeline = consultation.clinicalPipelineRun;
-  const entities = parseEncryptedJson<{
-    red_flags?: Array<{ value?: string; missing?: boolean }>;
-  }>(pipeline?.clinicalEntities, {});
-  const gaps = parseEncryptedJson<{ lacunas?: Array<{ dado_faltante?: string; prioridade?: string; pergunta_sugerida?: string }> }>(
-    pipeline?.gaps,
-    { lacunas: [] }
-  );
-  const complementaryQuestions = parseEncryptedJson<{
-    alta?: string[];
-    média?: string[];
-    baixa?: string[];
-  }>(pipeline?.complementaryQuestions, {});
-  const displayEntities = {
-    ...entities,
-    red_flags: entities.red_flags?.some((flag) => !flag.missing && flag.value && flag.value !== "nao informado")
-      ? "[hidden_by_documental_mode]"
-      : []
-  };
-  const missingData = gaps.lacunas?.length
-    ? gaps.lacunas.map((gap) =>
-        [gap.prioridade ? `${gap.prioridade}:` : null, gap.dado_faltante, gap.pergunta_sugerida]
-          .filter(Boolean)
-          .join(" ")
-      )
-    : decrypted.missingDataChecklist;
-  const suggestedQuestions = [
-    ...(complementaryQuestions.alta ?? []),
-    ...(complementaryQuestions.média ?? []),
-    ...(complementaryQuestions.baixa ?? [])
-  ];
+  const specialtyLabel = decrypted.specialty || "nao informado";
 
   return (
     <main className="app-page">
-      <AppHeader userName={session.user.name ?? "Médico"} userRole={session.user.role} />
+      <AppHeader userName={session.user.name ?? "Medico"} userRole={session.user.role} />
 
       <section className="dashboard-hero">
         <div>
           <p className="eyebrow">Detalhes da consulta</p>
-          <h1>{decrypted.patientName || "Paciente não informado"}</h1>
+          <h1>{decrypted.patientName || "Paciente nao informado"}</h1>
           <p className="muted">
-            Revise dados clínicos, transcrição, nota SOAP, lacunas, perguntas e histórico de
-            auditoria.
+            Consulte metadados, consentimento, auditoria e documentacao estruturada segura.
           </p>
         </div>
       </section>
@@ -222,28 +171,22 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
           recordingDuration={formatDuration(consultation.recordingDurationSeconds)}
           specialty={specialtyLabel}
         />
-        <MissingDataChecklist items={missingData} />
-      </section>
-
-      <RedFlagAlert redFlags={[]} />
-
-      <section className="details-overview-grid">
         <article className="editor-panel">
           <div className="section-heading">
-            <h2>Entidades clínicas</h2>
-            <span className="review-chip">{pipeline ? "pipeline IA" : "não gerado"}</span>
+            <div>
+              <p className="eyebrow">Modo piloto documental</p>
+              <h2>Dados estruturados seguros</h2>
+            </div>
+            <span className="review-chip">safe display</span>
           </div>
-          {pipeline ? (
-            <pre className="pipeline-json">{JSON.stringify(displayEntities, null, 2)}</pre>
-          ) : (
-            <p className="muted">Gere a nota SOAP para registrar entidades clínicas estruturadas.</p>
-          )}
+          <p className="muted">
+            O conteudo documental revisavel e exibido somente pela camada estruturada, com
+            verificacao de seguranca antes de chegar a tela.
+          </p>
         </article>
-        <MissingDataChecklist
-          title="Perguntas sugeridas"
-          items={suggestedQuestions.length ? suggestedQuestions : decrypted.suggestedQuestions}
-        />
       </section>
+
+      <StructuredDataPanel consultationId={id} />
 
       <section className="details-overview-grid">
         <AuditTimeline
@@ -252,7 +195,10 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
             action: log.action,
             label: auditActionLabels[log.action] ?? log.action,
             createdAt: dateFormatter.format(log.createdAt),
-            metadata: log.metadata && typeof log.metadata === "object" ? (log.metadata as Record<string, unknown>) : null
+            metadata:
+              log.metadata && typeof log.metadata === "object"
+                ? (log.metadata as Record<string, unknown>)
+                : null
           }))}
         />
         <AuditTimeline
@@ -261,14 +207,13 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
             action: log.action,
             label: auditActionLabels[log.action] ?? log.action,
             createdAt: dateFormatter.format(log.createdAt),
-            metadata: log.metadata && typeof log.metadata === "object" ? (log.metadata as Record<string, unknown>) : null
+            metadata:
+              log.metadata && typeof log.metadata === "object"
+                ? (log.metadata as Record<string, unknown>)
+                : null
           }))}
         />
       </section>
-
-      <ConsultationWorkspace billing={billing} initialConsultation={decrypted} />
-
-      <StructuredDataPanel consultationId={id} />
 
       {pilotMode ? (
         <PilotFeedbackForm

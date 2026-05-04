@@ -1,3 +1,5 @@
+> ARQUIVO HISTORICO - NAO USAR COMO ESCOPO DO PILOTO. O escopo vigente esta em `docs/PILOTO_DOCUMENTAL_CONTROLADO.md` e `docs/PILOT_RUNBOOK.md`. Funcionalidades de diagnostico, hipotese, prescricao, triagem, classificacao de risco, red flags, conduta, exame e encaminhamento estao proibidas no piloto documental controlado.
+
 # Contexto de continuidade - Anamnese IA Pro
 
 Arquivo origem: `C:\Users\gabri\.codex\buckup_sessions\sessions\2026\04\30\rollout-2026-04-30T22-11-07-019de116-e6f2-77a0-a482-2935051126be.bak.jsonl`

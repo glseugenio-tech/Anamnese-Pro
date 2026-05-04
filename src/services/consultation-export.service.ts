@@ -1,5 +1,9 @@
 import "server-only";
 
+// LEGACY — disabled in documentation pilot mode.
+// Kept only for historical compatibility; active clinical export routes use the
+// structured clinical export service with safety guard, audit and review status.
+
 import type { Prisma } from "@/generated/prisma/client.ts";
 import type { DoctorSession } from "@/lib/auth";
 import { scopedConsultationWhere } from "@/lib/authorization";

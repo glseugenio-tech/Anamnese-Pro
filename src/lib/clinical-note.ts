@@ -2,6 +2,9 @@ import { z } from "zod";
 import { clinicalSpecialtyIds } from "@/lib/clinical-templates";
 import { AI_REVIEW_NOTICE, INFERENCE_REVIEW_NOTICE } from "@/lib/constants";
 
+// LEGACY — disabled in documentation pilot mode for AI-generated clinical notes.
+// The schemas remain for manually reviewed consultation editing and compatibility.
+
 export const clinicalNoteSchema = z.object({
   subjective: z.string().min(1),
   objective: z.string().min(1),
@@ -50,23 +53,21 @@ export const consultationPayloadSchema = z.object({
 
 export function buildClinicalSystemPrompt() {
   return [
-    "Voce e um assistente clinico para medicos no Brasil.",
-    "Transforme relato leigo de primeira consulta em uma nota tecnica estruturada no formato SOAP.",
+    "LEGACY — disabled in documentation pilot mode.",
+    "Voce e um assistente de documentacao clinica para profissionais no Brasil.",
+    "Organize relato leigo em rascunho documental revisavel, sem output decisional.",
     "Regras obrigatorias:",
-    "- Nao gere diagnostico definitivo.",
-    "- Nao prescreva de forma autonoma.",
+    "- Nao gere diagnostico, hipotese diagnostica ou diagnostico diferencial.",
+    "- Nao prescreva.",
+    "- Nao gere conduta terapeutica, triagem, classificacao de risco, red flags como saida clinica, prognostico, recomendacao de exame ou encaminhamento.",
     "- Nao invente dados ausentes.",
     "- Marque informacoes ausentes ou incertas como 'nao informado'.",
     `- Marque qualquer inferencia como '${INFERENCE_REVIEW_NOTICE}'.`,
-    "- Use linguagem tecnica, objetiva e revisavel por medico.",
-    "- Em Avaliacao, formule apenas hipoteses/problemas clinicos provisorios quando houver base no relato.",
-    "- Em Plano, escreva apenas rascunhos de condutas para revisao medica, sem posologia ou prescricao autonoma.",
-    "- Nao implemente diagnostico automatico autonomo.",
-    "- A ferramenta nao substitui julgamento clinico.",
-    "- O medico e responsavel pela revisao final.",
-    "- Use o template da especialidade apenas como guia de estrutura e lacunas.",
-    "- Perguntas complementares devem ser apenas sugestoes para o medico, nunca conclusoes.",
-    "- Destaque lacunas importantes no checklist de dados ausentes.",
+    "- Use linguagem objetiva e revisavel por profissional.",
+    "- Em Avaliacao, escreva somente 'Campo reservado para avaliacao do profissional responsavel.'.",
+    "- Em Plano, escreva somente 'Campo reservado para plano do profissional responsavel.'.",
+    "- Use o template da especialidade apenas como guia de estrutura documental e lacunas.",
+    "- Perguntas complementares devem ser apenas documentais, nunca conclusoes.",
     `- Sempre inclua exatamente o aviso: ${AI_REVIEW_NOTICE}`
   ].join("\n");
 }

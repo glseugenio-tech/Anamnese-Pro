@@ -36,6 +36,7 @@ vi.mock("@/lib/consultations", () => ({
 }));
 
 vi.mock("@/lib/encryption", () => ({
+  decryptText: vi.fn((value) => (value ? String(value).replace(/^enc:/, "") : "")),
   encryptText: mocks.encryptText,
   encryptStringArray: mocks.encryptStringArray
 }));
@@ -85,7 +86,7 @@ vi.mock("@/services/consultation-export.service", () => ({
   jsonResponsePayload: mocks.jsonResponsePayload
 }));
 
-import { DELETE, PUT } from "@/app/api/consultations/[id]/route";
+import { DELETE, GET, PUT } from "@/app/api/consultations/[id]/route";
 
 const session = {
   user: {
@@ -165,6 +166,62 @@ describe("/api/consultations/:id", () => {
       consent: null
     });
     mocks.consultationUpdate.mockResolvedValue({ id: "consultation-1" });
+  });
+
+  it("GET retorna apenas metadados seguros e aponta para structured-data", async () => {
+    mocks.consultationFindFirst.mockResolvedValueOnce({
+      id: "consultation-1",
+      patientId: "patient-1",
+      patientName: "enc:Maria",
+      patientAge: "enc:42",
+      patientSex: "FEMALE",
+      chiefComplaint: "enc:dor",
+      specialty: "clinica_medica",
+      status: "TRANSCRIBED",
+      recordingDurationSeconds: 120,
+      reviewedAt: null,
+      exportedAt: null,
+      createdAt: new Date("2026-05-04T10:00:00.000Z"),
+      updatedAt: new Date("2026-05-04T10:10:00.000Z"),
+      consent: { accepted: true, acceptedAt: new Date("2026-05-04T09:59:00.000Z") },
+      patientConsent: null,
+      clinicalStructuredData: {
+        id: "structured-1",
+        reviewStatus: "PHYSICIAN_REVIEW_REQUIRED",
+        validationStatus: "NEEDS_REVIEW",
+        schemaVersion: "clinical_structured_v1",
+        updatedAt: new Date("2026-05-04T10:11:00.000Z")
+      }
+    });
+
+    const response = await GET(new Request("http://localhost/api/consultations/consultation-1"), routeContext);
+    const body = await response.json();
+    const serialized = JSON.stringify(body);
+
+    expect(response.status).toBe(200);
+    expect(body.patient.name).toBe("Maria");
+    expect(body.structuredData).toMatchObject({
+      available: true,
+      endpoint: "/api/consultations/consultation-1/structured-data",
+      id: "structured-1"
+    });
+    expect(serialized).not.toContain("transcript");
+    expect(serialized).not.toContain("soap_note");
+    expect(serialized).not.toContain("red_flags");
+    expect(serialized).not.toContain("source_quote");
+    expect(serialized).not.toContain("structuredJson");
+    expect(serialized).not.toContain("copy_to_esus_text");
+    expect(serialized).not.toContain("clinical_entities");
+    expect(mocks.loadConsultationExportContext).not.toHaveBeenCalled();
+  });
+
+  it("GET bloqueia acesso quando a consulta nao pertence ao medico", async () => {
+    mocks.consultationFindFirst.mockResolvedValueOnce(null);
+
+    const response = await GET(new Request("http://localhost/api/consultations/consultation-1"), routeContext);
+
+    expect(response.status).toBe(404);
+    expect(mocks.loadConsultationExportContext).not.toHaveBeenCalled();
   });
 
   it("edita nota e marca consulta como revisada", async () => {

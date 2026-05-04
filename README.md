@@ -107,22 +107,20 @@ Status da consulta:
 - Persistência de metadados do áudio em `AudioFile`.
 - Transcrição via OpenAI.
 - Exibição da transcrição original e da versão editável.
-- Geração de nota SOAP:
-  - S: Subjetivo / HDA
-  - O: Objetivo somente quando houver dados relatados
-  - A: Avaliação provisória, sem diagnóstico definitivo
-  - P: Plano como rascunho para revisão médica
-- Pipeline clínico estruturado com:
+- Rascunho documental revisavel, sem output decisional:
+  - relato subjetivo organizado
+  - dados objetivos apenas quando relatados
+  - campos ausentes como `nao informado`
+  - revisao profissional obrigatoria antes de uso final
+- Pipeline documental estruturado com:
   - transcrição bruta e metadados
   - limpeza sem alterar sentido
-  - extração de entidades clínicas com fonte, confiança e necessidade de revisão
-  - organização clínica
-  - SOAP seguro
+  - organizacao documental do relato
   - checklist de lacunas
-  - perguntas complementares por prioridade
+  - perguntas complementares sem prioridade clinica
 - Tela `/consultations/[id]/pipeline` para auditar as etapas da IA.
-- Templates clínicos por especialidade com anamnese, campos sugeridos, perguntas, red flags, lacunas, SOAP adaptado e checklist antes de revisar.
-- Perguntas específicas por queixa principal para cardiologia, urgência/emergência, ginecologia/obstetrícia, pediatria e psiquiatria.
+- Templates por especialidade apenas como estrutura documental de anamnese e lacunas.
+- Perguntas documentais por queixa inicial, sem classificacao de risco ou orientacao de conduta.
 - Revisão obrigatória antes de salvar como revisada.
 - PDF bloqueado até revisão médica.
 - TXT permitido como rascunho com a marca textual:
@@ -180,8 +178,8 @@ Controles aplicados no backend:
 As telas operacionais ficam protegidas por sessão e usam escopo por médico/organização em todas as consultas sensíveis:
 
 - `/dashboard`: visão executiva com consultas recentes, busca, filtros por data/especialidade/status e métricas de consultas do mês, notas revisadas, notas exportadas, tempo médio de gravação, tempo estimado economizado, lacunas críticas e revisões pendentes.
-- `/consultations`: tabela completa com paciente, data, especialidade, queixa principal, status, duração do áudio, última atualização e ações. Inclui filtros por paciente, data, especialidade, status, red flags e pendência de revisão.
-- `/consultations/[id]`: detalhe clínico com dados do paciente, consentimento, transcrição, entidades clínicas, nota SOAP editável, lacunas, perguntas sugeridas, histórico de auditoria e exportações.
+- `/consultations`: tabela completa com paciente, data, especialidade, queixa principal, status, duração do áudio, última atualização e ações. Inclui filtros por paciente, data, especialidade, status e pendência de revisão.
+- `/consultations/[id]`: detalhe documental com dados do paciente, consentimento, transcrição, rascunho revisável, lacunas documentais, histórico de auditoria e exportações estruturadas seguras.
 
 Componentes principais do dashboard:
 
@@ -189,7 +187,6 @@ Componentes principais do dashboard:
 - `ConsultationStatusBadge`
 - `ClinicalNoteEditor`
 - `MissingDataChecklist`
-- `RedFlagAlert`
 - `PatientSummaryCard`
 - `AuditTimeline`
 - `ExportButtons`
@@ -200,21 +197,19 @@ Componentes principais do dashboard:
 - `EsusCopyBox`
 - `MetricsCard`
 
-## Pipeline Clínico Estruturado
+## Pipeline Documental Estruturado
 
-O fluxo de IA usa prompts internos versionados em `src/lib/clinical-ai-prompts.ts` e schemas Zod em `src/lib/clinical-pipeline-schemas.ts`.
+O pipeline legado de geração clínica está desativado no piloto documental controlado. A rota `/api/generate-note` retorna `410` após validar autenticação, consulta e consentimento. O fluxo ativo é a exportação estruturada segura em `/api/consultations/[id]/structured-data`, com guard documental, display safety, revisão obrigatória e auditoria.
 
-Etapas:
+Uso permitido:
 
-1. Transcrição bruta: `transcript_raw`, idioma, duração, segmentos de fala e confiança quando disponíveis.
-2. Limpeza da transcrição: pontuação e quebras de frase sem alterar sentido clínico.
-3. Extração de entidades: queixa principal, início, duração, localização, intensidade, fatores, sintomas, antecedentes, alergias, medicamentos, hábitos, exames, condutas, red flags e contexto psicossocial.
-4. Organização clínica: identificação, queixa, HDA, revisão direcionada, antecedentes, medicamentos, alergias, hábitos, exame objetivo relatado, exames prévios e lacunas.
-5. Nota SOAP: avaliação sempre provisória e plano apenas como rascunho para revisão médica.
-6. Lacunas: dado faltante, relevância clínica, pergunta sugerida e prioridade.
-7. Perguntas complementares: agrupadas por prioridade.
+- transcrever audio;
+- limpar texto sem alterar sentido;
+- organizar relato em formato documental revisavel;
+- apontar campos ausentes como lacunas documentais;
+- bloquear ou sanitizar qualquer conteudo de diagnostico, hipotese diagnostica, prescricao, conduta, triagem, classificacao de risco, red flags como saida clinica, recomendacao de exames, encaminhamento ou prognostico.
 
-Cada execução fica em `ClinicalPipelineRun` com dados sensíveis criptografados em repouso e pode ser vista em `/consultations/[id]/pipeline`.
+Arquivos legados como `src/lib/clinical-ai-prompts.ts`, `src/lib/clinical-note.ts` e `src/services/ai.service.ts` permanecem apenas por compatibilidade historica e nao devem ser usados por rotas ativas para gerar output clinico decisional.
 
 ## Nível 2 — Exportação estruturada para uso com e-SUS/PEC
 
@@ -242,7 +237,7 @@ Fluxo de uso:
 
 1. Abra `/consultations/[id]`.
 2. Na seção "Exportação estruturada", clique em "Gerar dados estruturados".
-3. Revise identificação, queixa, HDA, sintomas, lacunas, red flags, SOAP e texto para e-SUS.
+3. Revise identificacao, queixa, HDA, sintomas relatados, lacunas documentais, texto estruturado e texto para e-SUS.
 4. Edite o conteúdo quando necessário.
 5. Clique em "Marcar dados estruturados como revisados" apenas após revisão profissional.
 6. Use "Copiar texto", "TXT", "PDF", "JSON", "Preview e-SUS" ou "Preview FHIR".
@@ -320,17 +315,14 @@ Backfill de registros históricos:
 
 A migration complementar limpa `esusPreviewJson`, `fhirPreviewJson`, minimiza `ClinicalStructuredDataVersion.dataJson` e atua como barreira de segurança caso algum `dataJson` histórico ainda contenha conteúdo clínico em claro.
 
-Guard clínico do Nível 2:
+Guard documental do Nível 2:
 
 - roda após a extração da IA, após o merge com defaults, antes de salvar e antes de exportar;
 - também roda antes de previews e-SUS/FHIR;
-- reescreve diagnóstico definitivo gerado por IA como hipótese a considerar;
-- bloqueia prescrição autônoma em conteúdo não revisado;
-- exportação final revisada com diagnóstico definitivo ou prescrição só é permitida com `physicianClinicalResponsibilityAccepted=true`;
-- o aceite explícito registra `clinicalResponsibilityAttestationVersion`, `clinicalResponsibilityAttestedAt` e `clinicalResponsibilityAttestedById`;
+- bloqueia ou sanitiza qualquer conteúdo de diagnóstico, hipótese diagnóstica, diagnóstico diferencial, prescrição, conduta terapêutica, triagem, classificação de risco, red flags como saída clínica, prognóstico, recomendação de exame ou encaminhamento;
 - remove CPF, CNS, CNES, CRM, telefone ou data de nascimento que não estejam confirmados no contexto;
-- destaca red flags como dor torácica com dispneia e sudorese, sem fechar diagnóstico nem prescrever;
-- conteúdo final só é exportado como final quando `reviewed_by_physician=true`, com `reviewedAt` e `reviewedBy`.
+- impede que conteúdo bloqueado seja exibido na UI de dados estruturados;
+- conteúdo final só é exportado como final quando `reviewed_by_physician=true`, com `reviewedAt` e `reviewedBy`, e sem output decisional gerado pela IA.
 
 Checklist para futura integração real LEDI/e-SUS:
 
@@ -612,16 +604,17 @@ O Compose usa placeholders para IA, Stripe e segredos. Substitua por valores rea
 - `docs/MEDICAL_REVIEW_PACKET.md`
 - `docs/LGPD_RIPD_PACKET.md`
 - `docs/PILOT_RUNBOOK.md`
+- `docs/PILOTO_DOCUMENTAL_CONTROLADO.md`
 
 ## Limitações Clínicas
 
-- Não gera diagnóstico definitivo.
-- Não prescreve autonomamente.
+- No modo piloto documental controlado, não realiza diagnóstico, hipótese diagnóstica, diagnóstico diferencial, prescrição, conduta terapêutica, triagem, classificação de risco, red flags como saída clínica, prognóstico, recomendação de exame ou encaminhamento.
+- Conteúdos desse tipo gerados ou detectados são bloqueados ou sanitizados pelo guard documental seguro.
+- A rota legada `/api/generate-note` está desativada para geração de nota clínica.
 - Não inventa dados ausentes.
 - Campos ausentes devem ser `nao informado`.
-- Inferências devem ser marcadas como `inferência baseada no relato — revisar`.
-- Perguntas complementares são sugestões para anamnese, não conclusões.
-- O médico é responsável pela revisão final.
+- Perguntas complementares, quando exibidas, devem permanecer estritamente documentais.
+- O profissional autenticado é responsável pela revisão final do registro documental.
 
 ## Segurança e LGPD
 

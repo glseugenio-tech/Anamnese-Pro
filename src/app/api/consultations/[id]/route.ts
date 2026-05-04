@@ -4,16 +4,12 @@ import { getCurrentDoctorSession } from "@/lib/auth";
 import { scopedConsultationWhere } from "@/lib/authorization";
 import { AI_REVIEW_NOTICE } from "@/lib/constants";
 import { consultationPayloadSchema } from "@/lib/clinical-note";
-import { encryptStringArray, encryptText } from "@/lib/encryption";
+import { decryptText, encryptStringArray, encryptText } from "@/lib/encryption";
 import { decryptConsultation, encryptedConsultationData } from "@/lib/consultations";
 import { requirePilotOnboardingForApi } from "@/lib/pilot";
 import { buildRetentionDates, getOrCreatePrivacySettings } from "@/lib/privacy";
 import { prisma } from "@/lib/prisma";
 import { assertFeatureAccess, BillingAccessError } from "@/services/billing.service";
-import {
-  jsonResponsePayload,
-  loadConsultationExportContext
-} from "@/services/consultation-export.service";
 import { writeAuditLog } from "@/services/audit.service";
 
 export const runtime = "nodejs";
@@ -35,13 +31,78 @@ export async function GET(_request: Request, context: RouteContext) {
   if (onboardingResponse) return onboardingResponse;
 
   const { id } = await context.params;
-  const exportContext = await loadConsultationExportContext(session, id);
+  const consultation = await prisma.consultation.findFirst({
+    where: scopedConsultationWhere(session, { id }),
+    select: {
+      id: true,
+      patientId: true,
+      patientName: true,
+      patientAge: true,
+      patientSex: true,
+      chiefComplaint: true,
+      specialty: true,
+      status: true,
+      recordingDurationSeconds: true,
+      reviewedAt: true,
+      exportedAt: true,
+      createdAt: true,
+      updatedAt: true,
+      consent: { select: { accepted: true, acceptedAt: true } },
+      patientConsent: { select: { accepted: true, acceptedAt: true } },
+      clinicalStructuredData: {
+        select: {
+          id: true,
+          reviewStatus: true,
+          validationStatus: true,
+          schemaVersion: true,
+          updatedAt: true
+        }
+      }
+    }
+  });
 
-  if (!exportContext) {
+  if (!consultation) {
     return NextResponse.json({ message: "Consulta nao encontrada." }, { status: 404 });
   }
 
-  return NextResponse.json(jsonResponsePayload(exportContext));
+  const consent = consultation.consent?.accepted
+    ? consultation.consent
+    : consultation.patientConsent?.accepted
+      ? consultation.patientConsent
+      : null;
+
+  return NextResponse.json({
+    id: consultation.id,
+    patient: {
+      id: consultation.patientId,
+      name: decryptText(consultation.patientName) || "nao informado",
+      age: decryptText(consultation.patientAge) || "nao informado",
+      sex: consultation.patientSex
+    },
+    chiefComplaint: decryptText(consultation.chiefComplaint) || "nao informado",
+    specialty: consultation.specialty,
+    status: consultation.status,
+    recordingDurationSeconds: consultation.recordingDurationSeconds,
+    consent: {
+      accepted: Boolean(consent?.accepted),
+      acceptedAt: consent?.acceptedAt?.toISOString() ?? null
+    },
+    review: {
+      reviewedAt: consultation.reviewedAt?.toISOString() ?? null,
+      exportedAt: consultation.exportedAt?.toISOString() ?? null
+    },
+    createdAt: consultation.createdAt.toISOString(),
+    updatedAt: consultation.updatedAt.toISOString(),
+    structuredData: {
+      available: Boolean(consultation.clinicalStructuredData),
+      endpoint: `/api/consultations/${consultation.id}/structured-data`,
+      id: consultation.clinicalStructuredData?.id ?? null,
+      reviewStatus: consultation.clinicalStructuredData?.reviewStatus ?? null,
+      validationStatus: consultation.clinicalStructuredData?.validationStatus ?? null,
+      schemaVersion: consultation.clinicalStructuredData?.schemaVersion ?? null,
+      updatedAt: consultation.clinicalStructuredData?.updatedAt.toISOString() ?? null
+    }
+  });
 }
 
 export async function PUT(request: Request, context: RouteContext) {

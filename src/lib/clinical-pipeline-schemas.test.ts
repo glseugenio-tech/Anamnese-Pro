@@ -167,11 +167,11 @@ describe("pipeline clinico estruturado", () => {
   it("mantem prompts versionados com barreiras clinicas obrigatorias", () => {
     expect(CLINICAL_PIPELINE_PROMPT_VERSION).toMatch(/^clinical-pipeline-v1-/);
     expect(CLINICAL_PIPELINE_SYSTEM_PROMPT).toContain("Nao invente dados ausentes.");
-    expect(CLINICAL_PIPELINE_SYSTEM_PROMPT).toContain("Nao feche diagnostico definitivo.");
-    expect(CLINICAL_PIPELINE_SYSTEM_PROMPT).toContain("Nao prescreva de forma autonoma.");
+    expect(CLINICAL_PIPELINE_SYSTEM_PROMPT).toContain("Nao realize diagnostico");
+    expect(CLINICAL_PIPELINE_SYSTEM_PROMPT).toContain("Nao prescreva");
     expect(CLINICAL_PIPELINE_PROMPTS.generateSoap).toContain(
-      "nunca afirme diagnostico definitivo"
+      "Campo reservado para avaliacao do profissional responsavel"
     );
-    expect(CLINICAL_PIPELINE_PROMPTS.generateSoap).toContain("Nao prescreva dose");
+    expect(CLINICAL_PIPELINE_PROMPTS.generateSoap).toContain("Nao gere diagnostico");
   });
 });

@@ -1,6 +1,6 @@
 # Escopo do Piloto Documental Controlado
 
-Status: aprovado para `v0.3.0-documentation-pilot-rc3`.
+Status: escopo alvo para `v0.3.0-documentation-pilot-rc5`.
 
 O Anamnese Pro deve ser usado exclusivamente como ferramenta de documentacao clinica assistida por IA em ambiente controlado.
 

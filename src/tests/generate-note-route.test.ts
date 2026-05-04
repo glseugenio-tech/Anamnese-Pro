@@ -2,10 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   getCurrentDoctorSession: vi.fn(),
-  generateStructuredClinicalNote: vi.fn(),
+  scopedConsultationWhere: vi.fn(),
+  consultationFindFirst: vi.fn(),
   writeAuditLog: vi.fn(),
-  recordBillableUsage: vi.fn(),
-  assertFeatureAccess: vi.fn()
+  generateStructuredClinicalNote: vi.fn()
 }));
 
 vi.mock("@/lib/auth", () => ({
@@ -13,28 +13,13 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/lib/authorization", () => ({
-  scopedConsultationWhere: vi.fn((_session, where) => where)
-}));
-
-vi.mock("@/lib/encryption", () => ({
-  encryptText: vi.fn((value) => (value ? `enc:${value}` : "")),
-  encryptStringArray: vi.fn((values) => JSON.stringify(values))
+  scopedConsultationWhere: mocks.scopedConsultationWhere
 }));
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     consultation: {
-      findFirst: vi.fn(),
-      update: vi.fn()
-    },
-    transcript: {
-      upsert: vi.fn()
-    },
-    clinicalNote: {
-      upsert: vi.fn()
-    },
-    clinicalPipelineRun: {
-      upsert: vi.fn()
+      findFirst: mocks.consultationFindFirst
     }
   }
 }));
@@ -47,21 +32,7 @@ vi.mock("@/services/ai.service", () => ({
   generateStructuredClinicalNote: mocks.generateStructuredClinicalNote
 }));
 
-vi.mock("@/services/billing.service", () => {
-  class BillingAccessError extends Error {
-    statusCode = 402;
-    payload = {};
-  }
-
-  return {
-    BillingAccessError,
-    assertFeatureAccess: mocks.assertFeatureAccess,
-    recordBillableUsage: mocks.recordBillableUsage
-  };
-});
-
 import { POST } from "@/app/api/generate-note/route";
-import { friendlyErrors } from "@/lib/api-errors";
 
 const session = {
   user: {
@@ -79,80 +50,79 @@ function generateRequest(body: unknown) {
   });
 }
 
-const generatedResult = {
-  note: {
-    subjective: "S",
-    objective: "O",
-    assessment: "A sem diagnostico definitivo",
-    plan: "P rascunho para revisao",
-    uncertainties: ["revisar"],
-    missingInformation: ["nao informado"],
-    suggestedQuestions: ["Pergunta sugerida"],
-    missingDataChecklist: ["Checklist"],
-    aiNotice: "Aviso"
-  },
-  model: "mock-model",
-  promptVersion: "mock-prompt",
-  pipeline: {
-    raw_transcription: {
-      transcript_raw: "Paciente relata dor.",
-      language: "pt-BR",
-      duration_seconds: 10,
-      speaker_segments: [],
-      transcription_confidence: null
-    },
-    cleaning: { transcript_clean: "Paciente relata dor." },
-    entities: {},
-    organization: {},
-    soap: {},
-    gaps: { lacunas: [] },
-    complementary_questions: { alta: [], "m\u00e9dia": [], baixa: [] }
-  }
-};
+function validPayload() {
+  return {
+    consultationId: "consultation-1",
+    transcript: "Paciente relata dor.",
+    specialty: "clinica_medica"
+  };
+}
 
 describe("POST /api/generate-note", () => {
   beforeEach(() => {
     Object.values(mocks).forEach((mock) => mock.mockReset());
     mocks.getCurrentDoctorSession.mockResolvedValue(session);
-    mocks.generateStructuredClinicalNote.mockResolvedValue(generatedResult);
+    mocks.scopedConsultationWhere.mockImplementation((_session, where) => where);
+    mocks.consultationFindFirst.mockResolvedValue({
+      id: "consultation-1",
+      consent: { accepted: true },
+      patientConsent: null
+    });
   });
 
-  it("recusa payload invalido", async () => {
-    const response = await POST(generateRequest({ transcript: "" }));
+  it("exige consultationId para qualquer geracao", async () => {
+    const response = await POST(generateRequest({ transcript: "Paciente relata dor." }));
     const body = (await response.json()) as { message: string };
 
     expect(response.status).toBe(400);
-    expect(body.message).toContain("Transcricao");
+    expect(body.message).toContain("consultationId");
+    expect(mocks.generateStructuredClinicalNote).not.toHaveBeenCalled();
   });
 
-  it("retorna nota SOAP com resposta valida da IA mockada", async () => {
-    const response = await POST(
-      generateRequest({
-        transcript: "Paciente relata dor.",
-        specialty: "clinica_medica"
-      })
-    );
-    const body = (await response.json()) as { note: { assessment: string } };
+  it("exige consentimento aceito antes de qualquer uso de IA", async () => {
+    mocks.consultationFindFirst.mockResolvedValueOnce({
+      id: "consultation-1",
+      consent: { accepted: false },
+      patientConsent: null
+    });
 
-    expect(response.status).toBe(200);
-    expect(body.note.assessment).toContain("sem diagnostico definitivo");
-    expect(mocks.recordBillableUsage).toHaveBeenCalledWith(
-      expect.objectContaining({ feature: "clinical_note" })
-    );
-  });
-
-  it("retorna fallback amigavel quando a IA falha", async () => {
-    mocks.generateStructuredClinicalNote.mockRejectedValueOnce(new Error("provider timeout"));
-
-    const response = await POST(
-      generateRequest({
-        transcript: "Paciente relata dor.",
-        specialty: "clinica_medica"
-      })
-    );
+    const response = await POST(generateRequest(validPayload()));
     const body = (await response.json()) as { message: string };
 
-    expect(response.status).toBe(500);
-    expect(body.message).toBe(friendlyErrors.aiNote);
+    expect(response.status).toBe(409);
+    expect(body.message).toContain("Consentimento");
+    expect(mocks.generateStructuredClinicalNote).not.toHaveBeenCalled();
+  });
+
+  it("desativa a geracao legada no piloto documental", async () => {
+    const response = await POST(generateRequest(validPayload()));
+    const body = (await response.json()) as { code: string; message: string };
+
+    expect(response.status).toBe(410);
+    expect(body.code).toBe("legacy_generation_disabled");
+    expect(body.message).toContain("Geracao legada desativada");
+    expect(mocks.generateStructuredClinicalNote).not.toHaveBeenCalled();
+  });
+
+  it("registra auditoria sanitizada quando bloqueia a geracao legada", async () => {
+    await POST(generateRequest(validPayload()));
+
+    expect(mocks.writeAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "NOTE_GENERATED",
+        consultationId: "consultation-1",
+        metadata: expect.objectContaining({
+          status: "BLOCKED",
+          errorCode: "LEGACY_GENERATION_DISABLED",
+          legacyGenerationDisabled: true
+        })
+      })
+    );
+
+    const serializedAudit = JSON.stringify(mocks.writeAuditLog.mock.calls);
+
+    expect(serializedAudit).not.toContain("Paciente relata dor");
+    expect(serializedAudit).not.toContain("SOAP");
+    expect(serializedAudit).not.toContain("transcript");
   });
 });

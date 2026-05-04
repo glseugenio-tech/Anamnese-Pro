@@ -3,11 +3,13 @@ import { AI_REVIEW_NOTICE, INFERENCE_REVIEW_NOTICE } from "@/lib/constants";
 import { buildClinicalSystemPrompt, consultationPayloadSchema } from "@/lib/clinical-note";
 
 describe("regras clinicas da nota", () => {
-  it("mantem barreiras contra diagnostico, prescricao autonoma e inferencias nao rotuladas", () => {
+  it("mantem pipeline legado em modo documental sem output decisional", () => {
     const prompt = buildClinicalSystemPrompt();
 
-    expect(prompt).toContain("Nao gere diagnostico definitivo.");
-    expect(prompt).toContain("Nao prescreva de forma autonoma.");
+    expect(prompt).toContain("LEGACY");
+    expect(prompt).toContain("Nao gere diagnostico");
+    expect(prompt).toContain("Nao prescreva.");
+    expect(prompt).toContain("Campo reservado para avaliacao do profissional responsavel.");
     expect(prompt).toContain(INFERENCE_REVIEW_NOTICE);
     expect(prompt).toContain(AI_REVIEW_NOTICE);
   });

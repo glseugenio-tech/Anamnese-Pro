@@ -497,6 +497,16 @@ PILOT_INVITE_CODE="codigo-forte-entregue-manualmente"
 
 Com `PILOT_MODE=true`, o sistema mostra o banner "Ambiente piloto — uso assistido e sujeito a revisão.", exige convite no cadastro e exige onboarding antes de liberar consulta, gravacao, transcricao, IA, exportacao e ajustes de privacidade.
 
+Escopo aprovado do piloto documental controlado: `docs/PILOTO_DOCUMENTAL_CONTROLADO.md`.
+
+Resumo operacional:
+
+- uso exclusivo como ferramenta de documentacao clinica assistida por IA;
+- permitido: transcricao, organizacao textual da anamnese, estruturacao documental, rascunho revisavel, exportacao documental, auditoria, logs e revisao profissional obrigatoria;
+- proibido: diagnostico, hipotese diagnostica, prescricao, triagem, classificacao de risco, red flags como saida clinica, conduta terapeutica, recomendacao de exames, encaminhamento, prognostico e orientacao direta ao paciente;
+- acesso restrito a medicos/profissionais autorizados, treinados e convidados;
+- pacientes, publico geral e profissionais sem treinamento nao devem usar o sistema.
+
 ### Como convidar medicos
 
 1. Defina um `PILOT_INVITE_CODE` forte e compartilhe manualmente com cada medico aprovado.

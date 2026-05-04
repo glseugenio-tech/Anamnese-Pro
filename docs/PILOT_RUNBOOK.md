@@ -17,12 +17,20 @@ Status: 2026-05-02.
 
 ## Escopo do piloto
 
-- 2 a 3 medicos.
-- Ambiente HTTPS.
+- Uso exclusivo como ferramenta de documentacao clinica assistida por IA.
+- 2 a 10 medicos ou profissionais autorizados.
+- Ambiente HTTPS e controlado.
+- Acesso por convite.
+- Usuarios treinados antes do uso.
+- Sem acesso direto por pacientes, publico geral ou profissionais sem treinamento.
 - Sem comunicacao automatica ao paciente.
 - Sem decisao clinica automatizada.
-- Exportacao PDF somente apos revisao.
+- Sem diagnostico, hipotese diagnostica, prescricao, triagem, classificacao de risco, red flags como saida clinica, conduta terapeutica, recomendacao de exames, encaminhamento, prognostico ou orientacao direta ao paciente.
+- Exportacao apenas documental e revisavel.
+- Revisao profissional obrigatoria.
 - Canal de suporte e reporte de incidente definido.
+
+Documento de escopo: `docs/PILOTO_DOCUMENTAL_CONTROLADO.md`.
 
 ## Monitoramento diario
 

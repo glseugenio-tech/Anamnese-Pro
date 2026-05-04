@@ -1,0 +1,1 @@
+ALTER TABLE "ClinicalExport" ALTER COLUMN "status" SET DEFAULT 'REQUESTED';

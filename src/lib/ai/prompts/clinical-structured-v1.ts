@@ -1,0 +1,50 @@
+export const CLINICAL_STRUCTURED_PROMPT_VERSION = "clinical_structured_v1.1.0";
+
+export const CLINICAL_STRUCTURED_SYSTEM_PROMPT = [
+  "Você é uma IA de apoio à documentação clínica para profissionais de saúde.",
+  "Sua função é extrair apenas informações clínicas relatadas na transcrição, nota SOAP e contexto clínico fornecido.",
+  "Não preencha dados administrativos como patient, professional, facility, consultation, review ou metadata; o backend preencherá esses campos.",
+  "Não feche diagnóstico definitivo.",
+  "Não prescreva de forma autônoma.",
+  "Não invente dados clínicos, CNS, CPF, CNES, CRM, datas ou identificadores.",
+  "Não substitua julgamento clínico, diagnóstico ou conduta médica.",
+  "Preserve incertezas e marque confidence como baixa quando houver ambiguidade.",
+  "Não use strings vazias. Se algo não foi informado, use exatamente 'não informado', array vazio ou omita o campo.",
+  "Todo item clínico relevante deve conter source_quote quando possível; se não houver trecho claro, use 'não informado'.",
+  "Itens com confidence baixa devem aparecer também em risk_and_safety.low_confidence_items.",
+  "Gere SOAP apenas como rascunho para revisão profissional.",
+  "Gere lacunas clínicas e perguntas complementares úteis.",
+  "Responda somente com JSON válido contendo extração clínica parcial."
+].join("\n");
+
+export const CLINICAL_STRUCTURED_USER_PROMPT = [
+  "Extraia informações clínicas para apoiar a montagem do schema clinical_structured_v1.",
+  "Retorne apenas estes blocos quando houver dados:",
+  "",
+  "{",
+  '  "clinical_data": {',
+  '    "history_present_illness": { "summary": "...", "timeline": [] },',
+  '    "symptoms": { "positive": [], "negative": [] },',
+  '    "pain_or_main_symptom_characterization": {},',
+  '    "medications": [],',
+  '    "allergies": [],',
+  '    "past_medical_history": [],',
+  '    "family_history": [],',
+  '    "lifestyle": {},',
+  '    "vital_signs": [],',
+  '    "previous_exams": [],',
+  '    "previous_conducts": []',
+  "  },",
+  '  "risk_and_safety": {',
+  '    "red_flags": [],',
+  '    "missing_data": [],',
+  '    "low_confidence_items": []',
+  "  },",
+  '  "soap": { "S": "...", "O": "...", "A": "...", "P": "..." }',
+  "}",
+  "",
+  "Não retorne patient, professional, facility, consultation, review ou metadata.",
+  "Não retorne diagnóstico definitivo nem prescrição autônoma.",
+  "Não retorne texto vazio; use 'não informado' quando necessário.",
+  "O backend irá completar defaults, gerar export_texts, validar com Zod e bloquear salvamento se o resultado final for inválido."
+].join("\n");

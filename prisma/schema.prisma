@@ -1,0 +1,676 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  DOCTOR
+  CLINIC_ADMIN
+}
+
+enum PlanCode {
+  FREE
+  PRO
+  CLINIC
+}
+
+enum BillingSubscriptionStatus {
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+  PAUSED
+}
+
+enum UsageFeature {
+  CONSULTATION
+  TRANSCRIPTION
+  CLINICAL_NOTE
+  EXPORT_TXT
+  EXPORT_PDF
+  EXPORT_JSON
+  AUDIO_UPLOAD
+  TEMPLATE_ADVANCED
+}
+
+enum ConsultationStatus {
+  DRAFT
+  SAVED
+  TRANSCRIBED
+  NOTE_GENERATED
+  REVIEWED
+  EXPORTED
+}
+
+enum PatientSex {
+  FEMALE
+  MALE
+  OTHER
+  NOT_INFORMED
+}
+
+enum AudioSource {
+  RECORDING
+  UPLOAD
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  LOGIN_FAILED
+  PATIENT_CREATED
+  CONSULTATION_CREATED
+  RECORDING_STARTED
+  RECORDING_FINISHED
+  AUDIO_UPLOADED
+  TRANSCRIPTION_GENERATED
+  NOTE_GENERATED
+  NOTE_EDITED
+  NOTE_REVIEWED
+  CONSULTATION_EXPORTED
+  CONSULTATION_DELETED
+  CONSULTATION_SOFT_DELETED
+  CONSULTATION_HARD_DELETED
+  AUDIO_DELETED
+  CONSENT_RECORDED
+  CONSENT_ACCEPTED
+  CONSENT_DECLINED
+  PRIVACY_SETTINGS_UPDATED
+  RETENTION_APPLIED
+  BILLING_CHECKOUT_STARTED
+  BILLING_CHECKOUT_COMPLETED
+  BILLING_PORTAL_OPENED
+  BILLING_SUBSCRIPTION_CREATED
+  BILLING_SUBSCRIPTION_UPDATED
+  BILLING_SUBSCRIPTION_DELETED
+  BILLING_PAYMENT_FAILED
+  BILLING_PAYMENT_PAID
+  BILLING_USAGE_LIMIT_BLOCKED
+  BILLING_USAGE_RECORDED
+  EXPORT_TXT
+  EXPORT_PDF
+  EXPORT_JSON
+  EXPORT_COPY_TEXT
+  EXPORT_COPY_TEXT_DRAFT
+  EXPORT_COPY_TEXT_FINAL
+  EXPORT_TXT_DRAFT
+  EXPORT_TXT_FINAL
+  EXPORT_JSON_DRAFT
+  EXPORT_JSON_FINAL
+  EXPORT_PDF_BLOCKED_REQUIRES_REVIEW
+  EXPORT_PDF_DRAFT
+  EXPORT_PDF_FINAL
+  ESUS_PREVIEW_DRAFT
+  ESUS_PREVIEW_FINAL
+  FHIR_PREVIEW_DRAFT
+  FHIR_PREVIEW_FINAL
+  PREVIEW_FAILED
+  EXPORT_FAILED
+  FHIR_PREVIEW_GENERATED
+  ESUS_PREVIEW_GENERATED
+  COPY_TO_CLIPBOARD
+  STRUCTURED_DATA_GENERATED
+  STRUCTURED_DATA_REGENERATED
+  STRUCTURED_DATA_EDITED
+  STRUCTURED_DATA_REVIEWED
+  PILOT_ONBOARDING_COMPLETED
+  PILOT_FEEDBACK_SUBMITTED
+  PILOT_REPORT_GENERATED
+}
+
+enum StructuredDataValidationStatus {
+  DRAFT
+  VALID
+  NEEDS_REVIEW
+  INVALID
+}
+
+enum StructuredDataReviewStatus {
+  AI_GENERATED
+  PHYSICIAN_REVIEW_REQUIRED
+  PHYSICIAN_REVIEWED
+}
+
+enum ClinicalExportType {
+  COPY_TEXT
+  TXT
+  PDF
+  JSON
+  ESUS_PREVIEW
+  FHIR_PREVIEW
+}
+
+enum ClinicalExportStatus {
+  REQUESTED
+  DRAFT
+  EXPORTED
+  EXPORTED_DRAFT
+  EXPORTED_FINAL
+  BLOCKED_REQUIRES_REVIEW
+  NOT_FOUND_STRUCTURED_DATA
+  FAILED
+}
+
+model Organization {
+  id                        String                   @id @default(cuid())
+  name                      String
+  slug                      String                   @unique
+  stripeCustomerId          String?                  @unique
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
+  users                     User[]
+  members                   OrganizationMember[]
+  patients                  Patient[]
+  consultations             Consultation[]
+  patientConsents           PatientConsent[]
+  consents                  Consent[]
+  audioFiles                AudioFile[]
+  transcripts               Transcript[]
+  clinicalNotes             ClinicalNote[]
+  clinicalPipelineRuns      ClinicalPipelineRun[]
+  privacySettings           PrivacySettings[]
+  subscriptions             Subscription[]
+  usageRecords              UsageRecord[]
+  auditLogs                 AuditLog[]
+  pilotOnboardings          PilotOnboarding[]
+  consultationFeedbacks     ConsultationFeedback[]
+  clinicalStructuredData    ClinicalStructuredData[]
+  clinicalStructuredExports ClinicalExport[]
+}
+
+model User {
+  id                        String                   @id @default(cuid())
+  organizationId            String
+  organization              Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                      String
+  email                     String                   @unique
+  passwordHash              String
+  role                      UserRole                 @default(DOCTOR)
+  createdAt                 DateTime                 @default(now())
+  updatedAt                 DateTime                 @updatedAt
+  patients                  Patient[]
+  consultations             Consultation[]
+  patientConsents           PatientConsent[]
+  consents                  Consent[]
+  audioFiles                AudioFile[]
+  transcripts               Transcript[]
+  clinicalNotes             ClinicalNote[]
+  clinicalPipelineRuns      ClinicalPipelineRun[]
+  auditLogs                 AuditLog[]
+  privacySettings           PrivacySettings?
+  organizationMembers       OrganizationMember[]
+  usageRecords              UsageRecord[]
+  pilotOnboarding           PilotOnboarding?
+  consultationFeedbacks     ConsultationFeedback[]
+  clinicalStructuredData    ClinicalStructuredData[]
+  clinicalStructuredExports ClinicalExport[]
+
+  @@index([organizationId])
+}
+
+model OrganizationMember {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  invitedEmail   String?
+  role           UserRole     @default(DOCTOR)
+  status         String       @default("ACTIVE")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([organizationId, userId])
+  @@index([organizationId, status])
+  @@index([invitedEmail])
+}
+
+model Plan {
+  id                       String         @id @default(cuid())
+  code                     PlanCode       @unique
+  name                     String
+  description              String
+  monthlyPriceCents        Int            @default(0)
+  currency                 String         @default("BRL")
+  consultationLimit        Int?
+  fairUsePolicy            String?
+  txtExportEnabled         Boolean        @default(true)
+  pdfExportEnabled         Boolean        @default(false)
+  jsonExportEnabled        Boolean        @default(false)
+  advancedTemplatesEnabled Boolean        @default(false)
+  fullHistoryEnabled       Boolean        @default(false)
+  audioUploadEnabled       Boolean        @default(false)
+  multiDoctorEnabled       Boolean        @default(false)
+  clinicDashboardEnabled   Boolean        @default(false)
+  teamManagementEnabled    Boolean        @default(false)
+  organizationAuditEnabled Boolean        @default(false)
+  stripePriceId            String?        @unique
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+  subscriptions            Subscription[]
+
+  @@index([code])
+}
+
+model Subscription {
+  id                   String                    @id @default(cuid())
+  organizationId       String
+  organization         Organization              @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  planId               String
+  plan                 Plan                      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?                   @unique
+  stripePriceId        String?
+  status               BillingSubscriptionStatus @default(ACTIVE)
+  currentPeriodStart   DateTime?
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean                   @default(false)
+  canceledAt           DateTime?
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+
+  @@index([organizationId, status])
+  @@index([stripeCustomerId])
+}
+
+model UsageRecord {
+  id             String        @id @default(cuid())
+  organizationId String
+  organization   Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId       String?
+  doctor         User?         @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  consultationId String?
+  consultation   Consultation? @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  feature        UsageFeature
+  units          Int           @default(1)
+  periodStart    DateTime
+  periodEnd      DateTime
+  metadata       Json?
+  createdAt      DateTime      @default(now())
+
+  @@index([organizationId, feature, periodStart])
+  @@index([doctorId, createdAt])
+  @@index([consultationId])
+}
+
+model Patient {
+  id             String         @id @default(cuid())
+  organizationId String
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId       String
+  doctor         User           @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  name           String?        @db.Text
+  age            String?        @db.Text
+  sex            PatientSex     @default(NOT_INFORMED)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  consultations  Consultation[]
+  consents       Consent[]
+
+  @@index([organizationId, doctorId])
+}
+
+model Consultation {
+  id                       String                  @id @default(cuid())
+  organizationId           String
+  organization             Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId                 String
+  doctor                   User                    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patientId                String?
+  patient                  Patient?                @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  patientName              String?                 @db.Text
+  patientAge               String?                 @db.Text
+  patientSex               PatientSex              @default(NOT_INFORMED)
+  chiefComplaint           String?                 @db.Text
+  specialty                String                  @default("clinica_medica")
+  status                   ConsultationStatus      @default(DRAFT)
+  originalTranscript       String?                 @db.Text
+  transcript               String                  @db.Text
+  subjective               String                  @db.Text
+  objective                String                  @db.Text
+  assessment               String                  @db.Text
+  plan                     String                  @db.Text
+  uncertainties            Json?
+  missingInformation       Json?
+  suggestedQuestions       Json?
+  missingDataChecklist     Json?
+  aiNotice                 String                  @default("Documento gerado com apoio de IA e sujeito à revisão médica obrigatória. A ferramenta não substitui julgamento clínico, diagnóstico ou conduta médica.")
+  transcriptRetentionUntil DateTime?
+  audioRetentionUntil      DateTime?
+  audioStored              Boolean                 @default(false)
+  recordingDurationSeconds Int                     @default(0)
+  reviewedAt               DateTime?
+  exportedAt               DateTime?
+  deletedAt                DateTime?
+  deletedById              String?
+  audioDeletedAt           DateTime?
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  patientConsent           PatientConsent?
+  consent                  Consent?
+  audioFiles               AudioFile[]
+  transcriptRecord         Transcript?
+  clinicalNote             ClinicalNote?
+  clinicalPipelineRun      ClinicalPipelineRun?
+  clinicalStructuredData   ClinicalStructuredData?
+  clinicalExports          ClinicalExport[]
+  usageRecords             UsageRecord[]
+  auditLogs                AuditLog[]
+  feedback                 ConsultationFeedback?
+
+  @@index([doctorId, updatedAt])
+  @@index([organizationId, updatedAt])
+  @@index([doctorId, transcriptRetentionUntil])
+  @@index([organizationId, deletedAt])
+  @@index([doctorId, deletedAt])
+  @@index([patientId])
+}
+
+model PilotOnboarding {
+  id                          String       @id @default(cuid())
+  organizationId              String
+  organization                Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId                    String       @unique
+  doctor                      User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  crm                         String
+  specialty                   String
+  careType                    String
+  averageConsultationsPerWeek Int?
+  documentationPain           String       @db.Text
+  preferredNoteModel          String
+  createdAt                   DateTime     @default(now())
+  updatedAt                   DateTime     @updatedAt
+
+  @@index([organizationId, updatedAt])
+  @@index([specialty])
+}
+
+model ConsultationFeedback {
+  id                        String       @id @default(cuid())
+  organizationId            String
+  organization              Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  consultationId            String       @unique
+  consultation              Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  doctorId                  String
+  doctor                    User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  transcriptionUseful       Boolean
+  soapFaithful              Boolean
+  hadHallucination          Boolean
+  savedTime                 Boolean
+  missingFields             String?      @db.Text
+  technicalLanguageAdequate Boolean
+  usefulnessScore           Int
+  comments                  String?      @db.Text
+  createdAt                 DateTime     @default(now())
+  updatedAt                 DateTime     @updatedAt
+
+  @@index([organizationId, createdAt])
+  @@index([doctorId, createdAt])
+  @@index([usefulnessScore])
+}
+
+model AudioFile {
+  id              String       @id @default(cuid())
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  consultationId  String
+  consultation    Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  doctorId        String
+  doctor          User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  fileName        String
+  mimeType        String
+  sizeBytes       Int
+  durationSeconds Int          @default(0)
+  source          AudioSource
+  stored          Boolean      @default(false)
+  retainedUntil   DateTime?
+  createdAt       DateTime     @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([consultationId, createdAt])
+}
+
+model Transcript {
+  id             String       @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  consultationId String       @unique
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  doctorId       String
+  doctor         User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  originalText   String       @db.Text
+  editedText     String       @db.Text
+  model          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([organizationId, updatedAt])
+}
+
+model ClinicalNote {
+  id                   String       @id @default(cuid())
+  organizationId       String
+  organization         Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  consultationId       String       @unique
+  consultation         Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  doctorId             String
+  doctor               User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  subjective           String       @db.Text
+  objective            String       @db.Text
+  assessment           String       @db.Text
+  plan                 String       @db.Text
+  uncertainties        Json?
+  missingInformation   Json?
+  suggestedQuestions   Json?
+  missingDataChecklist Json?
+  aiNotice             String
+  generatedAt          DateTime     @default(now())
+  reviewedAt           DateTime?
+  updatedAt            DateTime     @updatedAt
+
+  @@index([organizationId, updatedAt])
+}
+
+model ClinicalPipelineRun {
+  id                      String       @id @default(cuid())
+  organizationId          String
+  organization            Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  consultationId          String       @unique
+  consultation            Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  doctorId                String
+  doctor                  User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  promptVersion           String
+  model                   String
+  transcriptRaw           String       @db.Text
+  language                String       @default("nao informado")
+  durationSeconds         Int          @default(0)
+  speakerSegments         String?      @db.Text
+  transcriptionConfidence Float?
+  transcriptClean         String       @db.Text
+  clinicalEntities        String       @db.Text
+  clinicalOrganization    String       @db.Text
+  soapNote                String       @db.Text
+  gaps                    String       @db.Text
+  complementaryQuestions  String       @db.Text
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+
+  @@index([organizationId, updatedAt])
+  @@index([doctorId, updatedAt])
+}
+
+model ClinicalStructuredData {
+  id                   String                          @id @default(cuid())
+  consultationId       String                          @unique
+  consultation         Consultation                    @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  patientId            String?
+  doctorId             String
+  doctor               User                            @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  organizationId       String
+  organization         Organization                    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  schemaVersion        String                          @default("clinical_structured_v1")
+  sourceTranscriptId   String?
+  sourceClinicalNoteId String?
+  dataJson             Json
+  publicSummaryJson    Json?
+  encryptedClinicalPayload String?
+  encryptionVersion    String?
+  esusPreviewJson      Json?
+  fhirPreviewJson      Json?
+  validationStatus     StructuredDataValidationStatus  @default(DRAFT)
+  reviewStatus         StructuredDataReviewStatus      @default(PHYSICIAN_REVIEW_REQUIRED)
+  physicianClinicalResponsibilityAccepted Boolean      @default(false)
+  clinicalResponsibilityAttestationVersion String?
+  clinicalResponsibilityAttestedAt DateTime?
+  clinicalResponsibilityAttestedById String?
+  generatedAt          DateTime                        @default(now())
+  reviewedAt           DateTime?
+  reviewedById         String?
+  createdAt            DateTime                        @default(now())
+  updatedAt            DateTime                        @updatedAt
+  versions             ClinicalStructuredDataVersion[]
+  exports              ClinicalExport[]
+
+  @@index([organizationId, updatedAt])
+  @@index([doctorId, updatedAt])
+  @@index([patientId])
+  @@index([schemaVersion])
+  @@index([reviewStatus])
+}
+
+model ClinicalStructuredDataVersion {
+  id               String                 @id @default(cuid())
+  structuredDataId String
+  structuredData   ClinicalStructuredData @relation(fields: [structuredDataId], references: [id], onDelete: Cascade)
+  versionNumber    Int
+  dataJson         Json
+  encryptedDataJson String?
+  encryptionVersion String?
+  changedById      String
+  changeReason     String?
+  createdAt        DateTime               @default(now())
+
+  @@unique([structuredDataId, versionNumber])
+  @@index([changedById, createdAt])
+}
+
+model ClinicalExport {
+  id               String                  @id @default(cuid())
+  consultationId   String
+  consultation     Consultation            @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  structuredDataId String?
+  structuredData   ClinicalStructuredData? @relation(fields: [structuredDataId], references: [id], onDelete: SetNull)
+  userId           String
+  user             User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organizationId   String
+  organization     Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  exportType       ClinicalExportType
+  status           ClinicalExportStatus    @default(REQUESTED)
+  isDraft          Boolean                 @default(true)
+  reviewStatusAtExport String?
+  blockedReason    String?
+  errorCode        String?
+  fileUrl          String?
+  metadata         Json?
+  createdAt        DateTime                @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([userId, createdAt])
+  @@index([consultationId, createdAt])
+  @@index([structuredDataId, createdAt])
+  @@index([exportType, createdAt])
+}
+
+model Consent {
+  id                  String       @id @default(cuid())
+  consultationId      String       @unique
+  consultation        Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  organizationId      String
+  organization        Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId            String
+  doctor              User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patientId           String?
+  patient             Patient?     @relation(fields: [patientId], references: [id], onDelete: SetNull)
+  patientName         String?      @db.Text
+  patientCpf          String?      @db.Text
+  responsibleName     String?      @db.Text
+  responsibleRelation String?      @db.Text
+  accepted            Boolean      @default(true)
+  acceptedAt          DateTime     @default(now())
+  termsVersion        String       @default("2026-05-01")
+  consentTextVersion  String       @default("2026-05-01")
+  consentText         String       @db.Text
+  ipAddress           String?
+  userAgent           String?
+  createdAt           DateTime     @default(now())
+
+  @@index([doctorId, acceptedAt])
+  @@index([organizationId, acceptedAt])
+}
+
+model PatientConsent {
+  id             String       @id @default(cuid())
+  consultationId String       @unique
+  consultation   Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId       String
+  doctor         User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  patientName    String?      @db.Text
+  accepted       Boolean      @default(true)
+  acceptedAt     DateTime     @default(now())
+  termsVersion   String       @default("2026-04-30")
+  consentText    String       @db.Text
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime     @default(now())
+
+  @@index([doctorId, acceptedAt])
+  @@index([organizationId, acceptedAt])
+}
+
+model PrivacySettings {
+  id                            String       @id @default(cuid())
+  organizationId                String
+  organization                  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  doctorId                      String       @unique
+  doctor                        User         @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  transcriptRetentionDays       Int          @default(90)
+  audioRetentionDays            Int          @default(0)
+  deleteAudioAfterTranscription Boolean      @default(true)
+  createdAt                     DateTime     @default(now())
+  updatedAt                     DateTime     @updatedAt
+
+  @@index([organizationId])
+}
+
+model AuditLog {
+  id             String        @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  userId         String?
+  doctorId       String?
+  doctor         User?         @relation(fields: [doctorId], references: [id], onDelete: SetNull)
+  consultationId String?
+  consultation   Consultation? @relation(fields: [consultationId], references: [id], onDelete: SetNull)
+  action         AuditAction
+  entityType     String?
+  entityId       String?
+  metadata       Json?
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime      @default(now())
+
+  @@index([userId, createdAt])
+  @@index([doctorId, createdAt])
+  @@index([organizationId, createdAt])
+  @@index([consultationId, createdAt])
+  @@index([action, createdAt])
+}

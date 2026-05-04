@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: clinical-ai-scribe-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: clinical_scribe
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d clinical_scribe"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: anamnese-ia-pro-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/clinical_scribe?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:-troque-por-um-segredo-forte-com-openssl-rand-base64-32}
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-troque-por-um-segredo-forte-com-openssl-rand-base64-32}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=}
+      FORCE_HTTPS: ${FORCE_HTTPS:-false}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-sk-local-placeholder}
+      OPENAI_TRANSCRIPTION_MODEL: ${OPENAI_TRANSCRIPTION_MODEL:-gpt-4o-mini-transcribe}
+      OPENAI_CLINICAL_MODEL: ${OPENAI_CLINICAL_MODEL:-gpt-4o-mini}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_local_placeholder}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_local_placeholder}
+      STRIPE_PRICE_PRO_MONTHLY: ${STRIPE_PRICE_PRO_MONTHLY:-price_pro_placeholder}
+      STRIPE_PRICE_CLINIC_MONTHLY: ${STRIPE_PRICE_CLINIC_MONTHLY:-price_clinic_placeholder}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      PILOT_MODE: ${PILOT_MODE:-true}
+      PILOT_INVITE_CODE: ${PILOT_INVITE_CODE:-codigo-convite-para-piloto-fechado}
+    ports:
+      - "3000:3000"
+    command: sh -c "npx prisma migrate deploy && npm run start"
+
+volumes:
+  postgres_data:

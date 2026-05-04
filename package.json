@@ -1,0 +1,73 @@
+{
+  "name": "anamnese-ia-pro",
+  "version": "1.0.0",
+  "description": "SaaS healthtech para transcricao, estruturacao e revisao de anamneses clinicas.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "validate:env": "tsx scripts/validate-env.ts",
+    "check": "npm run validate:env && npm run typecheck && npm run test && npm run build",
+    "retention:apply": "tsx scripts/apply-retention.ts",
+    "backfill:structured-encryption": "tsx scripts/backfill-structured-clinical-encryption.ts",
+    "structured:backfill-encryption": "tsx scripts/backfill-structured-clinical-encryption.ts",
+    "structured:verify-no-cleartext": "tsx scripts/verify-no-cleartext-clinical-json.ts",
+    "seed:legacy-cleartext": "tsx scripts/seed-legacy-cleartext-structured-data.ts",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:studio": "prisma studio",
+    "db:seed": "prisma db seed"
+  },
+  "keywords": [
+    "healthtech",
+    "clinical-notes",
+    "nextjs",
+    "openai",
+    "prisma"
+  ],
+  "author": "",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hookform/resolvers": "^5.2.2",
+    "@prisma/adapter-pg": "^7.8.0",
+    "@prisma/client": "^7.8.0",
+    "@tailwindcss/postcss": "^4.2.4",
+    "bcryptjs": "^3.0.3",
+    "date-fns": "^4.1.0",
+    "jose": "^6.2.3",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.14.0",
+    "next": "^16.2.4",
+    "openai": "^6.35.0",
+    "pg": "^8.20.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "react-hook-form": "^7.74.0",
+    "tailwindcss": "^4.2.4",
+    "zod": "^4.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "@types/pg": "^8.20.0",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "eslint": "^9.39.4",
+    "eslint-config-next": "^16.2.4",
+    "prisma": "^7.8.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.5"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "@hono/node-server": "^1.19.13",
+    "postcss": "^8.5.10"
+  }
+}

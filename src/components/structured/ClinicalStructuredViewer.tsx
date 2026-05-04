@@ -2,9 +2,11 @@ import type { ClinicalStructuredData } from "@/lib/clinical-structured/schemas/c
 import { ConfidenceBadge } from "@/components/structured/ConfidenceBadge";
 import { MissingDataChecklist } from "@/components/structured/MissingDataChecklist";
 import { SourceQuote } from "@/components/structured/SourceQuote";
+import { getChiefComplaintQuoteForDisplay } from "@/lib/clinical-structured/display-accessors";
 
 type ClinicalStructuredViewerProps = {
   data: ClinicalStructuredData;
+  safeToDisplay: boolean;
 };
 
 function ValueGrid({
@@ -35,7 +37,11 @@ function SimpleList({ items }: { items: string[] }) {
   );
 }
 
-export function ClinicalStructuredViewer({ data }: ClinicalStructuredViewerProps) {
+export function ClinicalStructuredViewer({ data, safeToDisplay }: ClinicalStructuredViewerProps) {
+  if (safeToDisplay !== true) {
+    return <p className="alert error">Conteudo bloqueado pelo modo documental seguro.</p>;
+  }
+
   return (
     <div className="clinical-structured-viewer">
       <section className="structured-section">
@@ -58,7 +64,7 @@ export function ClinicalStructuredViewer({ data }: ClinicalStructuredViewerProps
         <h3>Queixa principal</h3>
         <p>{data.consultation.chief_complaint.value}</p>
         <ConfidenceBadge value={data.consultation.chief_complaint.confidence} />
-        <SourceQuote quote={data.consultation.chief_complaint.source_quote} />
+        <SourceQuote quote={getChiefComplaintQuoteForDisplay(data)} />
       </section>
 
       <section className="structured-section">

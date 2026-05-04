@@ -8,6 +8,7 @@ import { ClinicalStructuredViewer } from "@/components/structured/ClinicalStruct
 import { EsusCopyBox } from "@/components/structured/EsusCopyBox";
 import { ReviewStructuredDataButton } from "@/components/structured/ReviewStructuredDataButton";
 import { StructuredExportButtons } from "@/components/structured/StructuredExportButtons";
+import { getStructuredCopyTextForDisplay } from "@/lib/clinical-structured/display-accessors";
 
 type StructuredDataRecord = {
   id: string;
@@ -17,7 +18,9 @@ type StructuredDataRecord = {
   generatedAt: string;
   reviewedAt: string | null;
   updatedAt: string;
-  data: ClinicalStructuredData;
+  safeToDisplay: boolean;
+  safetyCheck?: SafetyCheckResponse;
+  data: ClinicalStructuredData | null;
 };
 
 type ApiResponse = {
@@ -42,6 +45,66 @@ type SafetyCheckResponse = {
   allowedForFinalExport: boolean;
 };
 
+const BLOCKING_SEVERITIES = new Set(["high", "critical"]);
+
+const SAFETY_FINDING_LABELS: Record<string, string> = {
+  autonomous_diagnosis: "Conteudo conclusivo",
+  autonomous_prescription: "Instrucao ativa",
+  triage_or_risk_classification: "Classificacao automatizada",
+  exam_or_referral_recommendation: "Recomendacao operacional",
+  prognosis: "Previsao automatizada",
+  red_flag_output: "Saida automatizada de alerta",
+  hallucinated_identifier: "Identificador nao confirmado"
+};
+
+export function shouldBlockStructuredClinicalUi(safetyCheck: SafetyCheckResponse | null) {
+  return (
+    safetyCheck?.blocked === true ||
+    safetyCheck?.safe === false ||
+    BLOCKING_SEVERITIES.has(safetyCheck?.severity ?? "")
+  );
+}
+
+function safetyFindingLabel(type: string) {
+  return SAFETY_FINDING_LABELS[type] ?? "Achado de seguranca documental";
+}
+
+function SafetyBlockedPanel({
+  busy,
+  findings,
+  onRegenerate
+}: {
+  busy: boolean;
+  findings: SafetyCheckResponse["findings"];
+  onRegenerate: () => void;
+}) {
+  return (
+    <div className="alert error structured-safety-alert">
+      <p>
+        Esta versao estruturada foi bloqueada pelo modo documental. O conteudo do payload nao sera
+        exibido, copiado, exportado ou marcado como revisado.
+      </p>
+      {findings.length ? (
+        <ul>
+          {findings.map((finding, index) => (
+            <li key={`${finding.type}-${finding.severity}-${index}`}>
+              {safetyFindingLabel(finding.type)} - severidade {finding.severity}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <ul>
+        <li>Regerar a documentacao em modo documental seguro.</li>
+        <li>Remover trechos decisorios antes de nova revisao.</li>
+      </ul>
+      <button className="ghost-action" disabled={busy} type="button" onClick={onRegenerate}>
+        <RefreshCw aria-hidden size={16} />
+        Regerar em modo documental
+      </button>
+    </div>
+  );
+}
+
 async function readJsonResponse<T>(response: Response): Promise<T> {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -60,13 +123,16 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
   const [preview, setPreview] = useState<{ title: string; body: string } | null>(null);
   const [safetyCheck, setSafetyCheck] = useState<SafetyCheckResponse | null>(null);
 
-  const reviewed = Boolean(record?.data.review.reviewed_by_physician);
+  const isSafetyBlocked = record?.safeToDisplay === false || shouldBlockStructuredClinicalUi(safetyCheck);
+  const displayData = !isSafetyBlocked ? record?.data ?? null : null;
+  const reviewed = record?.reviewStatus === "PHYSICIAN_REVIEWED" || Boolean(displayData?.review.reviewed_by_physician);
   const statusLabel = useMemo(() => {
     if (!record) return "não gerado";
+    if (isSafetyBlocked) return "bloqueado";
     if (reviewed) return "revisado";
     if (record.validationStatus === "NEEDS_REVIEW") return "precisa revisão";
     return "gerado";
-  }, [record, reviewed]);
+  }, [isSafetyBlocked, record, reviewed]);
 
   const fetchSafetyCheck = useCallback(async () => {
     const response = await fetch(`/api/consultations/${consultationId}/structured-data/safety-check`);
@@ -81,7 +147,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
   }, [fetchSafetyCheck]);
 
   function safetyBlockedMessage() {
-    return "Este conteudo contem saida clinica decisoria gerada por IA. Para manter o modo documental, remova esses trechos ou regenere a documentacao.";
+    return "Esta versao estruturada foi bloqueada pelo modo documental. O payload nao sera exibido nem exportado.";
   }
 
   useEffect(() => {
@@ -100,7 +166,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
           return;
         }
         const payload = await readJsonResponse<ApiResponse>(response);
-        const safetyPayload = await fetchSafetyCheck();
+        const safetyPayload = payload.structuredData.safetyCheck ?? await fetchSafetyCheck();
         if (active) {
           setRecord(payload.structuredData);
           setSafetyCheck(safetyPayload);
@@ -117,6 +183,12 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
       active = false;
     };
   }, [consultationId, fetchSafetyCheck]);
+
+  useEffect(() => {
+    if (!isSafetyBlocked) return;
+    setEditing(false);
+    setPreview(null);
+  }, [isSafetyBlocked]);
 
   async function generate(regenerate = false) {
     if (regenerate) {
@@ -135,7 +207,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
       });
       const payload = await readJsonResponse<ApiResponse>(response);
       setRecord(payload.structuredData);
-      setSafetyCheck(await fetchSafetyCheck());
+      setSafetyCheck(payload.structuredData.safetyCheck ?? await fetchSafetyCheck());
       setEditing(false);
       setMessage(regenerate ? "Dados estruturados regerados." : "Dados estruturados gerados.");
     } catch (err) {
@@ -157,7 +229,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
       });
       const payload = await readJsonResponse<ApiResponse>(response);
       setRecord(payload.structuredData);
-      setSafetyCheck(await fetchSafetyCheck());
+      setSafetyCheck(payload.structuredData.safetyCheck ?? await fetchSafetyCheck());
       setEditing(false);
       setMessage("Dados estruturados salvos.");
     } catch (err) {
@@ -173,7 +245,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
     setMessage("");
     try {
       const safetyPayload = await refreshSafetyCheck();
-      if (safetyPayload?.blocked) {
+      if (shouldBlockStructuredClinicalUi(safetyPayload)) {
         setError(safetyBlockedMessage());
         return;
       }
@@ -188,7 +260,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
       });
       const payload = await readJsonResponse<ApiResponse>(response);
       setRecord(payload.structuredData);
-      setSafetyCheck(await fetchSafetyCheck());
+      setSafetyCheck(payload.structuredData.safetyCheck ?? await fetchSafetyCheck());
       setMessage("Dados estruturados marcados como revisados.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erro ao revisar dados estruturados.");
@@ -207,7 +279,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
     setMessage("");
     try {
       const safetyPayload = await refreshSafetyCheck();
-      if (safetyPayload?.blocked) {
+      if (shouldBlockStructuredClinicalUi(safetyPayload)) {
         setError(safetyBlockedMessage());
         return;
       }
@@ -221,14 +293,12 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
     }
   }
 
-  async function download(path: string, finalExport = false) {
-    if (finalExport) {
-      setError("");
-      const safetyPayload = await refreshSafetyCheck();
-      if (safetyPayload?.blocked) {
-        setError(safetyBlockedMessage());
-        return;
-      }
+  async function download(path: string) {
+    setError("");
+    const safetyPayload = await refreshSafetyCheck();
+    if (shouldBlockStructuredClinicalUi(safetyPayload)) {
+      setError(safetyBlockedMessage());
+      return;
     }
 
     window.location.href = path;
@@ -239,7 +309,7 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
     setMessage("");
     try {
       const safetyPayload = await refreshSafetyCheck();
-      if (safetyPayload?.blocked) {
+      if (shouldBlockStructuredClinicalUi(safetyPayload)) {
         setError(safetyBlockedMessage());
         return;
       }
@@ -281,28 +351,6 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
           copiável saem marcados como rascunho; PDF final fica bloqueado até revisão.
         </p>
       ) : null}
-      {safetyCheck?.blocked ? (
-        <div className="alert error structured-safety-alert">
-          <p>{safetyBlockedMessage()}</p>
-          {safetyCheck.findings.length ? (
-            <ul>
-              {safetyCheck.findings.map((finding) => (
-                <li key={`${finding.type}-${finding.field}`}>
-                  {finding.message} ({finding.field})
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {safetyCheck.requiredActions.length ? (
-            <ul>
-              {safetyCheck.requiredActions.map((action) => (
-                <li key={action}>{action}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
-
       {loading ? (
         <div className="loading-skeleton">
           <span />
@@ -316,6 +364,12 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
             {busy ? "Gerando..." : "Gerar dados estruturados"}
           </button>
         </div>
+      ) : isSafetyBlocked || !displayData ? (
+        <SafetyBlockedPanel
+          busy={busy}
+          findings={safetyCheck?.findings ?? []}
+          onRegenerate={() => generate(true)}
+        />
       ) : (
         <>
           <div className="structured-panel-actions">
@@ -326,33 +380,43 @@ export function StructuredDataPanel({ consultationId }: StructuredDataPanelProps
             <button className="ghost-action" disabled={busy} type="button" onClick={() => setEditing((value) => !value)}>
               {editing ? "Ver dados" : "Editar dados"}
             </button>
-            <ReviewStructuredDataButton disabled={busy} reviewed={reviewed} onReview={review} />
+            <ReviewStructuredDataButton
+              blockedBySafetyGuard={false}
+              disabled={busy}
+              reviewed={reviewed}
+              onReview={review}
+            />
           </div>
 
           <StructuredExportButtons
+            blockedBySafetyGuard={false}
             disabled={busy}
             reviewed={reviewed}
             onCopyText={copyText}
-            onExportTxt={() => download(`/api/consultations/${consultationId}/export/txt`, reviewed)}
+            onExportTxt={() => download(`/api/consultations/${consultationId}/export/txt`)}
             onExportPdf={() =>
-              download(`/api/consultations/${consultationId}/export/pdf${reviewed ? "" : "?draft=true"}`, reviewed)
+              download(`/api/consultations/${consultationId}/export/pdf${reviewed ? "" : "?draft=true"}`)
             }
-            onExportJson={() => download(`/api/consultations/${consultationId}/export/json`, reviewed)}
+            onExportJson={() => download(`/api/consultations/${consultationId}/export/json`)}
             onEsusPreview={() => openPreview("esus")}
             onFhirPreview={() => openPreview("fhir")}
           />
 
-          <EsusCopyBox text={record.data.export_texts.copy_to_esus_text} onCopy={copyText} />
+          <EsusCopyBox
+            safeToDisplay
+            text={getStructuredCopyTextForDisplay(displayData)}
+            onCopy={copyText}
+          />
 
           {editing ? (
             <ClinicalStructuredEditor
-              data={record.data}
+              data={displayData}
               saving={busy}
               onCancel={() => setEditing(false)}
               onSave={save}
             />
           ) : (
-            <ClinicalStructuredViewer data={record.data} />
+            <ClinicalStructuredViewer safeToDisplay data={displayData} />
           )}
         </>
       )}

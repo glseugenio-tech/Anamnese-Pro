@@ -164,6 +164,80 @@ describe("structured-data routes", () => {
     expect(serialized).not.toContain("source_quote");
   });
 
+  it("GET structured-data bloqueado nao retorna payload perigoso", async () => {
+    const data = makeClinicalStructuredData({
+      soap: {
+        ...makeClinicalStructuredData().soap,
+        A: "Diagnóstico: infarto",
+        P: "Prescrever AAS 100mg"
+      },
+      consultation: {
+        ...makeClinicalStructuredData().consultation,
+        chief_complaint: {
+          ...makeClinicalStructuredData().consultation.chief_complaint,
+          source_quote: "source_quote com relato perigoso"
+        }
+      },
+      export_texts: {
+        ...makeClinicalStructuredData().export_texts,
+        copy_to_esus_text: "Prescrever AAS 100mg",
+        txt_text: "Prescrever AAS 100mg",
+        short_summary: "Diagnóstico: infarto"
+      }
+    });
+    mocks.getStructuredDataForConsultation.mockResolvedValueOnce({
+      record: {
+        id: "structured-unsafe-display",
+        consultationId: "consultation-1",
+        validationStatus: "INVALID",
+        reviewStatus: "PHYSICIAN_REVIEW_REQUIRED",
+        schemaVersion: "clinical_structured_v1",
+        generatedAt: new Date("2026-05-04T12:00:00.000Z"),
+        reviewedAt: null,
+        updatedAt: new Date("2026-05-04T12:00:00.000Z")
+      },
+      data
+    });
+
+    const response = await GET_STRUCTURED(new Request("http://localhost"), context);
+    const payload = await response.json();
+    const serialized = JSON.stringify(payload);
+
+    expect(response.status).toBe(200);
+    expect(payload.structuredData.safeToDisplay).toBe(false);
+    expect(payload.structuredData.data).toBeNull();
+    expect(payload.structuredData.safetyCheck.blocked).toBe(true);
+    expect(serialized).not.toContain("Diagnóstico: infarto");
+    expect(serialized).not.toContain("Prescrever AAS");
+    expect(serialized).not.toContain("copy_to_esus_text");
+    expect(serialized).not.toContain("source_quote");
+    expect(serialized).not.toContain("SOAP");
+  });
+
+  it("GET structured-data seguro retorna payload para display", async () => {
+    const data = makeClinicalStructuredData();
+    mocks.getStructuredDataForConsultation.mockResolvedValueOnce({
+      record: {
+        id: "structured-safe-display",
+        consultationId: "consultation-1",
+        validationStatus: "NEEDS_REVIEW",
+        reviewStatus: "PHYSICIAN_REVIEW_REQUIRED",
+        schemaVersion: "clinical_structured_v1",
+        generatedAt: new Date("2026-05-04T12:00:00.000Z"),
+        reviewedAt: null,
+        updatedAt: new Date("2026-05-04T12:00:00.000Z")
+      },
+      data
+    });
+
+    const response = await GET_STRUCTURED(new Request("http://localhost"), context);
+    const payload = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(payload.structuredData.safeToDisplay).toBe(true);
+    expect(payload.structuredData.data).toEqual(data);
+  });
+
   it("bloqueia PDF final antes da revisao", async () => {
     const data = makeClinicalStructuredData();
     mocks.getStructuredDataForConsultation.mockResolvedValueOnce({

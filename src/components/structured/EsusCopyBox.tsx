@@ -4,10 +4,15 @@ import { Copy } from "lucide-react";
 
 type EsusCopyBoxProps = {
   text: string;
+  safeToDisplay: boolean;
   onCopy: () => void;
 };
 
-export function EsusCopyBox({ text, onCopy }: EsusCopyBoxProps) {
+export function EsusCopyBox({ text, safeToDisplay, onCopy }: EsusCopyBoxProps) {
+  if (safeToDisplay !== true) {
+    return <p className="alert error">Conteudo bloqueado pelo modo documental seguro.</p>;
+  }
+
   return (
     <div className="esus-copy-box">
       <div className="section-heading">

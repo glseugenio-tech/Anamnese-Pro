@@ -162,7 +162,7 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
     clinicalTemplates[decrypted.specialty as ClinicalSpecialtyId]?.label ?? "Clínica médica";
   const pipeline = consultation.clinicalPipelineRun;
   const entities = parseEncryptedJson<{
-    red_flags?: Array<{ value?: string; missing?: boolean; source_quote?: string }>;
+    red_flags?: Array<{ value?: string; missing?: boolean }>;
   }>(pipeline?.clinicalEntities, {});
   const gaps = parseEncryptedJson<{ lacunas?: Array<{ dado_faltante?: string; prioridade?: string; pergunta_sugerida?: string }> }>(
     pipeline?.gaps,
@@ -173,13 +173,11 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
     média?: string[];
     baixa?: string[];
   }>(pipeline?.complementaryQuestions, {});
-  const redFlags =
-    entities.red_flags
-      ?.filter((flag) => !flag.missing && flag.value && flag.value !== "nao informado")
-      .map((flag) => `${flag.value}${flag.source_quote ? ` (${flag.source_quote})` : ""}`) ?? [];
   const displayEntities = {
     ...entities,
-    red_flags: redFlags.length ? "[hidden_by_documental_mode]" : []
+    red_flags: entities.red_flags?.some((flag) => !flag.missing && flag.value && flag.value !== "nao informado")
+      ? "[hidden_by_documental_mode]"
+      : []
   };
   const missingData = gaps.lacunas?.length
     ? gaps.lacunas.map((gap) =>
@@ -227,7 +225,7 @@ export default async function ConsultationPage({ params }: ConsultationPageProps
         <MissingDataChecklist items={missingData} />
       </section>
 
-      <RedFlagAlert redFlags={redFlags} />
+      <RedFlagAlert redFlags={[]} />
 
       <section className="details-overview-grid">
         <article className="editor-panel">

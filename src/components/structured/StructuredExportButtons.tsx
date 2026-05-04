@@ -4,6 +4,7 @@ import { ClipboardCopy, Download, FileJson, FileText, FileType, Network } from "
 
 type StructuredExportButtonsProps = {
   disabled?: boolean;
+  blockedBySafetyGuard?: boolean;
   reviewed: boolean;
   onCopyText: () => void;
   onExportTxt: () => void;
@@ -15,6 +16,7 @@ type StructuredExportButtonsProps = {
 
 export function StructuredExportButtons({
   disabled,
+  blockedBySafetyGuard,
   reviewed,
   onCopyText,
   onExportTxt,
@@ -23,6 +25,10 @@ export function StructuredExportButtons({
   onEsusPreview,
   onFhirPreview
 }: StructuredExportButtonsProps) {
+  if (blockedBySafetyGuard) {
+    return <p className="alert error">Exportacoes bloqueadas pelo modo documental seguro.</p>;
+  }
+
   return (
     <div className="structured-export-actions">
       <button className="ghost-action" disabled={disabled} type="button" onClick={onCopyText}>

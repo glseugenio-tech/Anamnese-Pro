@@ -4,15 +4,21 @@ import { CheckCircle2 } from "lucide-react";
 
 type ReviewStructuredDataButtonProps = {
   disabled?: boolean;
+  blockedBySafetyGuard?: boolean;
   reviewed: boolean;
   onReview: () => void;
 };
 
 export function ReviewStructuredDataButton({
   disabled,
+  blockedBySafetyGuard,
   reviewed,
   onReview
 }: ReviewStructuredDataButtonProps) {
+  if (blockedBySafetyGuard) {
+    return <p className="alert error">Revisao final bloqueada pelo modo documental seguro.</p>;
+  }
+
   return (
     <button
       className="primary-action"

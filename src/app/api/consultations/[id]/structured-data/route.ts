@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 import { friendlyErrors, toPublicApiError } from "@/lib/api-errors";
 import { getCurrentDoctorSession } from "@/lib/auth";
 import { clinicalStructuredPatchSchema } from "@/lib/clinical-structured/schemas/clinical-structured.schema";
+import { toStructuredDataDisplayResponse } from "@/lib/clinical-structured/display-response";
 import { requirePilotOnboardingForApi } from "@/lib/pilot";
 import {
   getStructuredDataForConsultation,
-  structuredDataResponse,
   updateStructuredData
 } from "@/services/structured-clinical-export.service";
 
@@ -50,7 +50,7 @@ export async function GET(_request: Request, context: RouteContext) {
   }
 
   return NextResponse.json({
-    structuredData: structuredDataResponse(existing.record, existing.data)
+    structuredData: toStructuredDataDisplayResponse(existing.record, existing.data)
   });
 }
 
@@ -76,7 +76,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     });
 
     return NextResponse.json({
-      structuredData: structuredDataResponse(result.record, result.data)
+      structuredData: toStructuredDataDisplayResponse(result.record, result.data)
     });
   } catch (error) {
     return errorResponse(error);

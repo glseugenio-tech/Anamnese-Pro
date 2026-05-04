@@ -31,6 +31,9 @@ import {
   clinicalStructuredDataSchema,
   type ClinicalStructuredData
 } from "@/lib/clinical-structured/schemas/clinical-structured.schema";
+import {
+  toStructuredDataDisplayResponse
+} from "@/lib/clinical-structured/display-response";
 import { buildEsusCopyTextExport } from "@/lib/export/esus-copy-text.exporter";
 import { buildStructuredJsonExport } from "@/lib/export/structured-json.exporter";
 import { buildStructuredPdfExport } from "@/lib/export/structured-pdf.exporter";
@@ -788,6 +791,7 @@ function exportAuditAction(
 
 export function structuredDataResponse(record: {
   id: string;
+  consultationId?: string;
   validationStatus: string;
   reviewStatus: string;
   schemaVersion: string;
@@ -799,20 +803,7 @@ export function structuredDataResponse(record: {
   clinicalResponsibilityAttestedAt?: Date | null;
   clinicalResponsibilityAttestedById?: string | null;
 }, data: ClinicalStructuredData) {
-  return {
-    id: record.id,
-    validationStatus: record.validationStatus,
-    reviewStatus: record.reviewStatus,
-    schemaVersion: record.schemaVersion,
-    generatedAt: record.generatedAt.toISOString(),
-    reviewedAt: record.reviewedAt?.toISOString() ?? null,
-    updatedAt: record.updatedAt.toISOString(),
-    physicianClinicalResponsibilityAccepted: record.physicianClinicalResponsibilityAccepted ?? false,
-    clinicalResponsibilityAttestationVersion: record.clinicalResponsibilityAttestationVersion ?? null,
-    clinicalResponsibilityAttestedAt: record.clinicalResponsibilityAttestedAt?.toISOString() ?? null,
-    clinicalResponsibilityAttestedById: record.clinicalResponsibilityAttestedById ?? null,
-    data
-  };
+  return toStructuredDataDisplayResponse(record, data);
 }
 
 export const structuredExporters = {

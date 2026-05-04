@@ -93,10 +93,22 @@ export default async function PrivacySettingsPage() {
             {PRIVACY_NOTICE_LINES.map((line) => (
               <p key={line}>{line}</p>
             ))}
-            <p>Não há diagnóstico automático autônomo.</p>
-            <p>Planos e hipóteses são rascunhos para revisão médica.</p>
-            <p>Transcrições, notas e dados estruturados devem permanecer sob sigilo profissional.</p>
-            <p>Dados estruturados podem ser exportados em JSON a partir da tela da consulta.</p>
+            <p>
+              A ferramenta é exclusivamente documental. Ela não realiza diagnóstico, não realiza hipótese diagnóstica,
+              não realiza diagnóstico diferencial, não realiza prescrição, não realiza plano terapêutico, não realiza
+              conduta, não realiza triagem, não realiza classificação de risco, não gera red flags, não realiza
+              prognóstico, não recomenda exame e não realiza encaminhamento.
+            </p>
+            <p>
+              A IA organiza informações relatadas e gera rascunhos documentais revisáveis. Qualquer
+              decisão clínica deve ocorrer fora da ferramenta e permanece sob responsabilidade
+              exclusiva do profissional.
+            </p>
+            <p>
+              A exportação final depende de revisão profissional e dos controles de segurança do
+              modo documental.
+            </p>
+            <p>Transcrições, registros e dados estruturados devem permanecer sob sigilo profissional.</p>
           </div>
         </article>
       </section>
